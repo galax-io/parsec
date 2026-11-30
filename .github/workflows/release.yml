@@ -22,6 +22,7 @@ permissions:
 jobs:
   guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # A permissions block sets every scope it does not name to none; the guard
@@ -83,6 +84,7 @@ jobs:
   publish:
     needs: [guard, verify]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       # Write is granted here and nowhere else in this workflow.
       contents: write
