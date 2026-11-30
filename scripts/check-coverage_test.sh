@@ -12,18 +12,26 @@ script="$here/check-coverage.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-pass=0; fail=0
-ok()  { printf '  ✓ %s\n' "$1"; pass=$((pass + 1)); }
-bad() { printf '  ✗ %s\n     %s\n' "$1" "$2"; fail=$((fail + 1)); }
+pass=0
+fail=0
+ok() {
+  printf '  ✓ %s\n' "$1"
+  pass=$((pass + 1))
+}
+bad() {
+  printf '  ✗ %s\n     %s\n' "$1" "$2"
+  fail=$((fail + 1))
+}
 
 # profile writes a coverage profile from "file numStmt count" triples.
 profile() {
-  local path="$1"; shift
-  echo "mode: set" > "$path"
+  local path="$1"
+  shift
+  echo "mode: set" >"$path"
   local n=1
   for spec in "$@"; do
     set -- $spec
-    echo "$1:$n.1,$((n + 1)).2 $2 $3" >> "$path"
+    echo "$1:$n.1,$((n + 1)).2 $2 $3" >>"$path"
     n=$((n + 2))
   done
 }
@@ -35,7 +43,8 @@ M=github.com/galax-io/parsec
 # one of them is a reason to fail a build.
 p="$tmp/empty.out"
 profile "$p" "$M/gatling/text/parse.go 10 1"
-out=$(bash "$script" --packages "$M/gatling/text $M/model" "$p" 2>&1); rc=$?
+out=$(bash "$script" --packages "$M/gatling/text $M/model" "$p" 2>&1)
+rc=$?
 
 if grep -qE "$M/model[^0-9]+n/a" <<<"$out"; then
   ok "a package with no statements reports n/a"
@@ -57,8 +66,9 @@ fi
 
 # ---- --enforce fails a decoder package below its floor ----------------------
 p="$tmp/low.out"
-profile "$p" "$M/gatling/text/parse.go 10 1" "$M/gatling/text/scan.go 10 0"   # 50%
-bash "$script" --enforce --packages "$M/gatling/text" "$p" >"$tmp/low.log" 2>&1; rc=$?
+profile "$p" "$M/gatling/text/parse.go 10 1" "$M/gatling/text/scan.go 10 0" # 50%
+bash "$script" --enforce --packages "$M/gatling/text" "$p" >"$tmp/low.log" 2>&1
+rc=$?
 
 if [ "$rc" -ne 0 ]; then
   ok "--enforce fails a package below the 90% floor"
@@ -75,7 +85,8 @@ fi
 # ---- the same input without --enforce reports and exits 0 -------------------
 # The gate is report-only until a maintainer decides otherwise, so the identical
 # input must be a green run that merely states the number.
-bash "$script" --packages "$M/gatling/text" "$p" >"$tmp/report.log" 2>&1; rc=$?
+bash "$script" --packages "$M/gatling/text" "$p" >"$tmp/report.log" 2>&1
+rc=$?
 
 if [ "$rc" -eq 0 ]; then
   ok "without --enforce the same input exits 0"
@@ -91,7 +102,7 @@ fi
 
 # ---- a package at or above its floor passes under --enforce ----------------
 p="$tmp/high.out"
-profile "$p" "$M/gatling/text/parse.go 19 1" "$M/gatling/text/scan.go 1 0"    # 95%
+profile "$p" "$M/gatling/text/parse.go 19 1" "$M/gatling/text/scan.go 1 0" # 95%
 if bash "$script" --enforce --packages "$M/gatling/text" "$p" >/dev/null 2>&1; then
   ok "--enforce passes a package above its floor"
 else
@@ -102,7 +113,7 @@ fi
 # A non-decoder package sits under the module floor only; holding it to 90%
 # would make the two floors one and quietly raise the looser of them.
 p="$tmp/overall.out"
-profile "$p" "$M/internal/tool/run.go 17 1" "$M/internal/tool/x.go 3 0"       # 85%
+profile "$p" "$M/internal/tool/run.go 17 1" "$M/internal/tool/x.go 3 0" # 85%
 if bash "$script" --enforce --packages "$M/internal/tool" "$p" >/dev/null 2>&1; then
   ok "a non-decoder package is held to the 80% floor, not 90%"
 else
@@ -120,7 +131,7 @@ p="$tmp/dup.out"
   echo "$M/gatling/text/parse.go:1.1,2.2 10 1"
   echo "$M/gatling/text/parse.go:1.1,2.2 10 0"
   echo "$M/gatling/text/parse.go:1.1,2.2 10 0"
-} > "$p"
+} >"$p"
 
 out=$(bash "$script" --packages "$M/gatling/text" "$p" 2>&1)
 if grep -q "100.0%" <<<"$out"; then
@@ -130,7 +141,8 @@ else
 fi
 
 # ---- a missing profile is a usage error, not a silent pass -----------------
-bash "$script" "$tmp/nope.out" >/dev/null 2>&1; rc=$?
+bash "$script" "$tmp/nope.out" >/dev/null 2>&1
+rc=$?
 if [ "$rc" -eq 2 ]; then
   ok "a missing profile exits 2"
 else

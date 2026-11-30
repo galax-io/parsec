@@ -91,27 +91,51 @@ while [ $# -gt 0 ]; do
     # leave the second shift with nothing to remove, which under set -e exits 1
     # silently — a usage error reported as a refusal, with no message at all.
     --dir)
-      [ $# -ge 2 ] || { echo "check-pins: --dir needs a directory" >&2; exit 2; }
-      DIR="$2"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "check-pins: unknown argument $1" >&2; usage >&2; exit 2 ;;
+      [ $# -ge 2 ] || {
+        echo "check-pins: --dir needs a directory" >&2
+        exit 2
+      }
+      DIR="$2"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "check-pins: unknown argument $1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
   shift
 done
 
-[ -d "$DIR" ] || { echo "check-pins: $DIR is not a directory" >&2; exit 2; }
+[ -d "$DIR" ] || {
+  echo "check-pins: $DIR is not a directory" >&2
+  exit 2
+}
 
 shopt -s nullglob
 files=("$DIR"/*.yml "$DIR"/*.yaml)
 shopt -u nullglob
 
-[ ${#files[@]} -gt 0 ] || { echo "check-pins: no workflow found in $DIR" >&2; exit 2; }
+[ ${#files[@]} -gt 0 ] || {
+  echo "check-pins: no workflow found in $DIR" >&2
+  exit 2
+}
 
-command -v uv > /dev/null 2>&1 \
-  || { echo "check-pins: uv is needed to parse the workflows (https://docs.astral.sh/uv/)" >&2; exit 2; }
+command -v uv >/dev/null 2>&1 ||
+  {
+    echo "check-pins: uv is needed to parse the workflows (https://docs.astral.sh/uv/)" >&2
+    exit 2
+  }
 
-uv run --no-project --with 'pyyaml==6.0.3' python -I -c 'import yaml' 2>/dev/null \
-  || { echo "check-pins: uv could not provide PyYAML to parse the workflows" >&2; exit 2; }
+uv run --no-project --with 'pyyaml==6.0.3' python -I -c 'import yaml' 2>/dev/null ||
+  {
+    echo "check-pins: uv could not provide PyYAML to parse the workflows" >&2
+    exit 2
+  }
 
 # The checker prints its own findings, so that a workflow line containing a tab or a
 # newline cannot forge or split a record on the way back through the shell. It exits 0
@@ -487,7 +511,10 @@ PYEOF
 # The verdict, once, in the words the --help text uses. The trailing `return 0` is what
 # keeps an unwritable summary from turning a pass into a failure under set -e, and is the
 # shape check-coverage.sh already uses for the same reason.
-summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+summary() {
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >>"$GITHUB_STEP_SUMMARY"
+  return 0
+}
 
 verdict="check-pins: ${#files[@]} workflows, every reference pinned and every substitution kept out of the shell"
 
