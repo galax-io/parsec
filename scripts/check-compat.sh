@@ -51,22 +51,38 @@ BASELINE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --allow-breaking) ALLOW=1 ;;
-    --changelog) CHANGELOG="${2:-}"; shift ;;
-    --baseline) BASELINE="${2:-}"; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --changelog)
+      CHANGELOG="${2:-}"
+      shift
+      ;;
+    --baseline)
+      BASELINE="${2:-}"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     -) REPORT="-" ;;
-    -*) echo "check-compat: unknown option $1" >&2; usage >&2; exit 2 ;;
+    -*)
+      echo "check-compat: unknown option $1" >&2
+      usage >&2
+      exit 2
+      ;;
     *) REPORT="$1" ;;
   esac
   shift
 done
 
-[ -n "$REPORT" ] || { usage >&2; exit 2; }
+[ -n "$REPORT" ] || {
+  usage >&2
+  exit 2
+}
 
 if [ "$REPORT" = "-" ]; then
   tmp="$(mktemp)"
   trap 'rm -f "$tmp"' EXIT
-  cat > "$tmp"
+  cat >"$tmp"
   REPORT="$tmp"
 fi
 
@@ -100,7 +116,7 @@ recorded() {
 
 note() { # note <markdown line> — to the job summary, when there is one
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+    printf '%s\n' "$1" >>"$GITHUB_STEP_SUMMARY"
   fi
 }
 

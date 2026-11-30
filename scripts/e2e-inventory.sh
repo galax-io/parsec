@@ -32,13 +32,26 @@ EOF
 SUMMARY=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --summary) SUMMARY=1; shift ;;
-    --help|-h) usage; exit 0 ;;
-    *)         echo "error: unknown argument '$1'" >&2; usage >&2; exit 2 ;;
+    --summary)
+      SUMMARY=1
+      shift
+      ;;
+    --help | -h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown argument '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
 done
 
-command -v jq >/dev/null 2>&1 || { echo "error: 'jq' not found on PATH" >&2; exit 2; }
+command -v jq >/dev/null 2>&1 || {
+  echo "error: 'jq' not found on PATH" >&2
+  exit 2
+}
 
 events="$(cat)"
 
@@ -69,7 +82,7 @@ if [ "$SUMMARY" -eq 1 ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     printf '%s\n' '```text'
     printf '%s\n' "$report"
     printf '%s\n' '```'
-  } >> "$GITHUB_STEP_SUMMARY"
+  } >>"$GITHUB_STEP_SUMMARY"
 fi
 
 if [ "$count" -eq 0 ]; then
