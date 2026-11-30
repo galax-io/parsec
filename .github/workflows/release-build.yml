@@ -7,8 +7,8 @@ name: release-build
 # galaxio-sdlc-backlog under the maintainer's account (never by an agent or a stage):
 #
 #   prepare  vX.Y.0: release/X.Y.0 cut from main when it does not exist; a patch needs the branch.
-#            The checks of the repository (the `# lint` and `# test` lines of AGENTS.md) run on its
-#            head; no tag, main untouched
+#            The checks of the repository (the `# lint`, `# test` and `# release-check` lines of
+#            AGENTS.md; none named is red) run on its head; no tag, main untouched
 #   publish  after a green prepare of that very head: the tag `version` on it and the GitHub Release;
 #            the branch stays, main untouched
 #
@@ -50,6 +50,21 @@ jobs:
           fetch-tags: true
           # The phases push the release branch, its mark and the tag with this token.
           persist-credentials: true
+
+      # The checks of prepare (the `# lint`, `# test` and `# release-check` lines of AGENTS.md) need these tools.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.12.2
+          install-only: true
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.9"
+          enable-cache: false
 
       - name: release-phase
         # Inputs reach the script as environment, never inside the command: the script checks them
