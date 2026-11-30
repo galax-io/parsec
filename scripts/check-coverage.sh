@@ -38,22 +38,47 @@ PROFILE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --enforce)  ENFORCE=1; shift ;;
-    --packages) PACKAGES="${2-}"; shift 2 ;;
-    --help|-h)  usage; exit 0 ;;
-    -*)         echo "error: unknown option '$1'" >&2; usage >&2; exit 2 ;;
-    *)          PROFILE="$1"; shift ;;
+    --enforce)
+      ENFORCE=1
+      shift
+      ;;
+    --packages)
+      PACKAGES="${2-}"
+      shift 2
+      ;;
+    --help | -h)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "error: unknown option '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      PROFILE="$1"
+      shift
+      ;;
   esac
 done
 
 PROFILE="${PROFILE:-cover.out}"
-[ -f "$PROFILE" ] || { echo "error: coverage profile '$PROFILE' not found" >&2; exit 2; }
+[ -f "$PROFILE" ] || {
+  echo "error: coverage profile '$PROFILE' not found" >&2
+  exit 2
+}
 
 if [ -z "$PACKAGES" ]; then
-  command -v go >/dev/null 2>&1 || { echo "error: 'go' not found on PATH and --packages not given" >&2; exit 2; }
+  command -v go >/dev/null 2>&1 || {
+    echo "error: 'go' not found on PATH and --packages not given" >&2
+    exit 2
+  }
   PACKAGES="$(go list ./... 2>/dev/null)"
 fi
-[ -n "$PACKAGES" ] || { echo "error: no packages to report" >&2; exit 2; }
+[ -n "$PACKAGES" ] || {
+  echo "error: no packages to report" >&2
+  exit 2
+}
 
 # Aggregate the profile into "package statements covered". A profile line is
 #   <import path>/<file>.go:<start>,<end> <numStmt> <count>
@@ -88,12 +113,15 @@ counts="$(awk '
 # for one under model/.
 floor_for() {
   case "/$1/" in
-    */model/*|*/gatling/*) echo 90 ;;
-    *)                     echo 0  ;;
+    */model/* | */gatling/*) echo 90 ;;
+    *) echo 0 ;;
   esac
 }
 
-summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+summary() {
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >>"$GITHUB_STEP_SUMMARY"
+  return 0
+}
 
 summary "| package | coverage | floor |"
 summary "|---|---|---|"
