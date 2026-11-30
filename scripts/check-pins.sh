@@ -14,7 +14,7 @@ Two rules, both about code this repository did not choose running with the permi
 this repository grants.
 
   1. Every `uses:` naming a third-party action names a 40-character commit SHA, with the
-     version in a trailing comment. A git tag is movable: release.yml grants its publish
+     version in a trailing comment. A git tag is movable: release-build.yml grants its
      job `contents: write` and a token that can cut releases, so a moved upstream tag runs
      whatever it now points at, with no access to this repository needed. actions/* is held
      to the same rule — a half-pinned file invites the next contributor to copy the
