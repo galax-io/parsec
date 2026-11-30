@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # format-check — refuses staged files that are not formatted, by stack:
 #   shell  shfmt -i 2 -ci        python  ruff format        go  gofmt
-#   terraform  tofu fmt          astro  biome format       (other stacks: see the repo's own CI)
+#   terraform  tofu fmt          astro  biome format       typescript/javascript  oxfmt (node_modules or PATH)
+#   scala  scalafmt (sbt scalafmtCheckAll, every build with a .scalafmt.conf) — staged commits only; CI's scalafmt job covers --all
 # It checks the staged content, not the working copy. `--all` checks every tracked file (CI runs it so).
 # The Spec Kit kit and the copier template are generated elsewhere and never judged here.
 
@@ -9,7 +10,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-exclude='^(\.specify/|\.claude/skills/|\.agents/skills/)'
+exclude='^(\.specify/|\.claude/skills/|\.agents/skills/|testdata/corpus/gatling/3\.13\.1/js/)'
 [ -n "${FORMAT_CHECK_EXCLUDE:-}" ] && exclude="$exclude|$FORMAT_CHECK_EXCLUDE"
 
 if [ "${1:-}" = "--all" ]; then
@@ -20,6 +21,10 @@ else
   content() { git show ":$1"; }
 fi
 files=$(printf '%s\n' "$files" | grep -vE "$exclude" || true)
+
+oxfmt_cmd() {
+  if [ -x node_modules/.bin/oxfmt ]; then echo node_modules/.bin/oxfmt; else command -v oxfmt; fi
+}
 
 need() { command -v "$1" >/dev/null || { echo "format-check: $1 is not installed ($2)" >&2; exit 1; }; }
 
@@ -37,6 +42,7 @@ formatted() {
     go) [ -z "$(gofmt -l "$tmp")" ] || rc=1 ;;
     terraform) tofu fmt -check -no-color "$tmp" >/dev/null 2>&1 || rc=1 ;;
     astro) biome format --stdin-file-path="$f" <"$tmp" | cmp -s - "$tmp" || rc=1 ;;
+    script) "$(oxfmt_cmd)" --check "$tmp" >/dev/null 2>&1 || rc=1 ;;
   esac
   rm -f "$tmp"
   return $rc
@@ -50,9 +56,21 @@ while IFS= read -r f; do
     *.py) need ruff "brew install ruff"; formatted "$f" python || unformatted+=("$f") ;;
     *.go) need gofmt "install Go"; formatted "$f" go || unformatted+=("$f") ;;
     *.tf) need tofu "install OpenTofu"; formatted "$f" terraform || unformatted+=("$f") ;;
-    *.astro) need biome "npm i -g @biomejs/biome"; formatted "$f" astro || unformatted+=("$f") ;;
+    *.astro) need biome "brew install biome"; formatted "$f" astro || unformatted+=("$f") ;;
+    *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs) oxfmt_cmd >/dev/null || { echo "format-check: oxfmt is not installed (bun install)" >&2; exit 1; }; formatted "$f" script || unformatted+=("$f") ;;
   esac
 done <<<"$files"
+
+# Scala: scalafmt through sbt, once per build with a .scalafmt.conf, when a commit stages Scala or sbt files.
+# --all skips it: the Scala repositories' CI already runs scalafmt on every pull request.
+if [ "${1:-}" != "--all" ] && printf '%s\n' "$files" | grep -qE '\.(scala|sbt)$'; then
+  need sbt "install sbt"
+  for d in $(git ls-files '*.scalafmt.conf' | xargs -n1 dirname | sort -u); do
+    case "$d" in *"/files"|files) continue ;; esac
+    [ -f "$d/build.sbt" ] || continue
+    if ! (cd "$d" && sbt -batch scalafmtCheckAll scalafmtSbtCheck >/dev/null 2>&1); then unformatted+=("$d (scalafmt)"); fi
+  done
+fi
 
 if [ "${#unformatted[@]}" -gt 0 ]; then
   echo "format-check: these files are not formatted:" >&2
