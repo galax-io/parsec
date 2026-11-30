@@ -30,6 +30,7 @@ permissions:
 jobs:
   targets:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
     steps:
@@ -62,6 +63,7 @@ jobs:
   fuzz:
     needs: targets
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
