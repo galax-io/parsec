@@ -1,9 +1,9 @@
 name: verify
 
-# The gate set, defined once and called from both the pull-request path (ci.yml)
-# and the release path (release.yml). Adding a gate means adding a job here and
-# nowhere else: the caller reaches all of them through one `uses:` job, which
-# fails when any job inside fails.
+# The gate set, defined once and called from the pull-request path (ci.yml). Adding
+# a gate means adding a job here and nowhere else: the caller reaches all of them
+# through one `uses:` job, which fails when any job inside fails. A release runs the
+# checks AGENTS.md names (release-build.yml).
 #
 # Job names are a contract — see specs/001-ci-release-automation/contracts/workflows.md.
 
@@ -16,15 +16,14 @@ on:
           same tree can pass one run and fail the next on a finding that depends on the
           seed; a release must not be gated on that, and the constitution's release rules
           leave no cheap way out of a tag blocked by chance. ci.yml turns it on for a pull
-          request, release.yml leaves it off by taking the default.
+          request.
         type: boolean
         default: false
       compat:
         description: >-
           Run the API compatibility leg. Pull requests only: the gate reads the `breaking`
           label to tell a deliberate MINOR bump from an accident, and only a pull request
-          carries one. A push to main was gated by the pull request that produced it; a
-          tag is gated by release.yml's own checks.
+          carries one. A push to main was gated by the pull request that produced it.
         type: boolean
         default: false
       allow-breaking:
