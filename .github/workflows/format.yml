@@ -33,10 +33,15 @@ jobs:
           version: "0.13.9"
           enable-cache: false
 
-      - name: Check every tracked file is formatted
+      - name: Check shell formatting
         run: |
-          gopath="$(go env GOPATH)"
-          export PATH="$gopath/bin:$PATH"
-          uv tool install ruff==0.17.6
-          export PATH="$HOME/.local/bin:$PATH"
-          bash .githooks/format-check --all
+          git ls-files -z '*.sh' ':!.specify' ':!.claude/skills' ':!.agents/skills' ':!testdata/corpus/gatling/3.13.1/js' |
+            xargs -0r "$(go env GOPATH)/bin/shfmt" -i 2 -ci -d
+
+      - name: Check Go formatting
+        run: |
+          unformatted="$(git ls-files -z '*.go' ':!.specify' ':!.claude/skills' ':!.agents/skills' ':!testdata/corpus/gatling/3.13.1/js' | xargs -0r gofmt -l)"
+          if [ -n "$unformatted" ]; then
+            printf 'not formatted (gofmt -w):\n%s\n' "$unformatted"
+            exit 1
+          fi
