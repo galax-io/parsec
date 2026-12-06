@@ -1,6 +1,22 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 2.4.0 → 2.5.0
+Bump rationale: MINOR. Principle III materially expanded with the canonical red-green-refactor TDD
+discipline (failing test first recorded in cycle-log.md, mandatory test-before-implementation task
+ordering, no weakening/skipping/filtering tests, real entry-point/corpus acceptance tests per
+acceptance criterion, green-only refactoring, and test-strength verification). All existing
+golden-corpus, stdlib testing, race-detector, real-artefact, and 90%/80% coverage-floor rules are
+unchanged.
+
+Modified principles: Principle III — added the explicit red-green-refactor rules aligned with
+`d0whc3r/spec-kit-tdd` (`specs/<feature>/tdd/cycle-log.md`) and `.specify/memory/tdd-profile.md`.
+
+Modified sections: §Governance (version and Last Amended date).
+Added sections: none. Removed sections: none.
+
+Previous report (2.3.0 → 2.4.0, lifting skill prohibitions):
+==================
 Version change: 2.3.0 → 2.4.0
 Bump rationale: MINOR. Prohibitions are lifted and replaced by the judgement Principles III–VI
 already provide. Nothing that was compliant becomes non-compliant and no principle is removed, so
@@ -162,6 +178,17 @@ an external format, and streaming is what lets a multi-gigabyte log be reported 
   takes a package below its floor MUST NOT merge.
 - Tests land with the change they cover, and a bug fix MUST include a regression test
   that fails without the fix. Test tasks are never optional in a spec, plan or task list.
+- Every behavior change is driven by a test that failed first: a test exists and has been
+  observed failing, for the right reason, before the code that makes it pass; failure
+  output is recorded in `specs/<feature>/tdd/cycle-log.md`. `tasks.md` places each
+  behavior's test task before its implementation task, and the implementation task is not
+  started until the test is red.
+- Tests are never weakened, skipped, deleted, or filtered out to reach green. When a test
+  and the code disagree, `spec.md` decides which is wrong. Every acceptance criterion in
+  `spec.md` has at least one acceptance or corpus test exercising the real entry point.
+- Refactoring happens only on a green suite, and never changes a test in the same commit
+  as a behavior change. Test strength is verified, not assumed: mutation testing on changed
+  files where a mutation tool exists, and a deliberate-mutant spot check where it does not.
 - Real artefacts, not mocks: when a tool can produce the artefact, the test uses the
   artefact. Mocking is reserved for what no real integration path can reach.
 
@@ -433,4 +460,4 @@ contradict.
   re-reads Principles I–VI against the milestone's merged PRs and files an issue for
   each gap in the next milestone.
 
-**Version**: 2.4.0 | **Ratified**: 2026-09-02 | **Last Amended**: 2026-09-12
+**Version**: 2.5.0 | **Ratified**: 2026-09-02 | **Last Amended**: 2026-12-06
