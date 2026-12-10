@@ -159,8 +159,8 @@ a young project.
 Full documentation lives in [docs/](docs/README.md), organized into four sections:
 
 - [Tutorials](docs/tutorials/README.md) — step-by-step lessons that walk through building a working Go program against a real Gatling log.
-- [How-to guides](docs/how-to/README.md) — task-oriented recipes for folding runs, following live logs, recording new Gatling versions, and running local checks.
-- [Reference](docs/reference/README.md) — package maps, canonical `model` contracts, Gatling wire formats and limits, and OpenNFR/CI quality gates.
+- [How-to guides](docs/how-to/README.md) — task-oriented recipes for decoding and folding runs, and following live logs.
+- [Reference](docs/reference/README.md) — package maps, canonical `model` contracts, and Gatling wire formats and limits.
 - [Explanation](docs/explanation/README.md) — architectural context and design rationale behind statistics exclusion, version gating, and bounded-memory streaming.
 
 ## What it will not do
@@ -173,24 +173,7 @@ results, and one shared accumulator would have been shaped by neither.
 
 ## Contributing
 
-The rules are in [AGENTS.md](AGENTS.md) and
-[`.specify/memory/constitution.md`](.specify/memory/constitution.md). Security reports go through
-[SECURITY.md](SECURITY.md).
-
-Part of what keeps `main` green is repository configuration rather than a file a clone can show. It
-is declared as files anyway, so what is applied can be diffed against what is intended:
-
-- [`.github/ruleset-main.json`](.github/ruleset-main.json) — `main`: no deletion, no force-push,
-  changes arrive by pull request, and the `verify` check must pass. No bypass.
-- [`.github/ruleset-release.json`](.github/ruleset-release.json) — `release/*`: no deletion, no
-  force-push. No required check: a patch is a cherry-pick pushed directly, and the gate for a release
-  is the tag.
-- [`.github/ruleset-tags.json`](.github/ruleset-tags.json) — `v*`: a release tag is never deleted or
-  moved.
-
-How to apply or re-apply them is in
-[specs/001-ci-release-automation/quickstart.md](specs/001-ci-release-automation/quickstart.md), under
-*Maintainer actions*.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local hook setup, verification checks, coverage floors, and corpus-recording instructions. Security reports go through [SECURITY.md](SECURITY.md).
 
 ## Licence
 
