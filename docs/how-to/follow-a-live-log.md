@@ -19,7 +19,7 @@ Before reading items, pass the blocking `io.Reader` to `simlog.NewRunReader` (or
 rd, err := simlog.NewRunReader(tailReader)
 ```
 
-- If `tailReader` hit `io.EOF` before 10 bytes were available, `NewRunReader` returns `*gatling.FormatError` with `Short == true`. Retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
+- If `tailReader` hit `io.EOF` before enough leading bytes arrived to identify the format (within the 10-byte detection window), `NewRunReader` returns `*gatling.FormatError` with `Short == true` (or `*gatling.TruncationError` if the format was identified before the header finished). Retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
 - If `NewRunReader` fails with a wrapped source error (not `io.EOF`), surface the transport/storage failure; do not treat it as an empty run.
 
 ## 3. Read on one goroutine and fan out results
