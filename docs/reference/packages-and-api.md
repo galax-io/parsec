@@ -11,14 +11,14 @@ Per-identifier documentation is published via godoc at [pkg.go.dev/github.com/ga
 | `github.com/galax-io/parsec` | 0 | — | Module root overview and documentation tests | [root](https://pkg.go.dev/github.com/galax-io/parsec) |
 | `github.com/galax-io/parsec/model` | 111 | Standard library only | Canonical load-test result types and folding primitives | [model](https://pkg.go.dev/github.com/galax-io/parsec/model) |
 | `github.com/galax-io/parsec/gatling/run` | 16 | Standard library only; zero intra-module imports | Locating a Gatling run directory and `simulation.log` | [gatling/run](https://pkg.go.dev/github.com/galax-io/parsec/gatling/run) |
-| `github.com/galax-io/parsec/gatling/simlog` | 16 | `gatling`, `gatling/text`, `gatling/binary`, `internal/source`, `model` | Format-detecting entry point (`NewRunReader`, `NewReader`, `Supported`) | [gatling/simlog](https://pkg.go.dev/github.com/galax-io/parsec/gatling/simlog) |
+| `github.com/galax-io/parsec/gatling/simlog` | 16 | Standard library + intra-module packages (`gatling`, `gatling/text`, `gatling/binary`, `model`) | Format-detecting entry point (`NewRunReader`, `NewReader`, `Supported`) | [gatling/simlog](https://pkg.go.dev/github.com/galax-io/parsec/gatling/simlog) |
 | `github.com/galax-io/parsec/gatling` | 106 | Standard library only | Shared Gatling wire records, `Format` detection, `Version`, `Policy`, errors | [gatling](https://pkg.go.dev/github.com/galax-io/parsec/gatling) |
-| `github.com/galax-io/parsec/gatling/text` | 13 | Standard library + `gatling`, `internal/source`, `internal/wire`, `model` | Gatling 3.11.5–3.12.0 tab-separated `simulation.log` decoder | [gatling/text](https://pkg.go.dev/github.com/galax-io/parsec/gatling/text) |
-| `github.com/galax-io/parsec/gatling/binary` | 13 | Standard library + `gatling`, `internal/source`, `internal/wire`, `model` | Gatling 3.13.1–3.15.1 binary `simulation.log` decoder | [gatling/binary](https://pkg.go.dev/github.com/galax-io/parsec/gatling/binary) |
+| `github.com/galax-io/parsec/gatling/text` | 13 | Standard library + intra-module packages (`gatling`, `model`) | Gatling 3.11.5–3.12.0 tab-separated `simulation.log` decoder | [gatling/text](https://pkg.go.dev/github.com/galax-io/parsec/gatling/text) |
+| `github.com/galax-io/parsec/gatling/binary` | 13 | Standard library + intra-module packages (`gatling`, `model`) | Gatling 3.13.1–3.15.1 binary `simulation.log` decoder | [gatling/binary](https://pkg.go.dev/github.com/galax-io/parsec/gatling/binary) |
 
 ### Internal and unimplemented packages
 
-- `internal/corpus`, `internal/exports`, `internal/source`, and `internal/wire` are unexported internal packages and carry no compatibility guarantee.
+- Packages under `internal/` are unimportable outside this module and carry no compatibility guarantee.
 - Only the `gatling` tool family is implemented on `main`. `jmeter/`, `k6/`, `locust/`, and `phout/` packages do not exist in this repository yet.
 - `go.mod` declares zero third-party module dependencies; `./model/...` and `./gatling/...` are enforced standard-library-only (modulo intra-module packages) by CI.
 
@@ -52,7 +52,7 @@ Every `Next()` call ends in one of three terminal states; once any error (includ
 | Cut short inside a record/line | `*gatling.TruncationError` | Valid prefix recorded before the cut |
 | Malformed input or source failure | `*gatling.SyntaxError` or wrapped source error | Invalid as a total; do not aggregate |
 
-Source read failures wrapped by `internal/source.Failed` strip `io.EOF` from the `errors.Is` chain (so a broken transport wrapping `io.EOF` is never mistaken for a clean end) while preserving all other wrapped errors. A source returning `(0, nil)` 100 consecutive times fails with `io.ErrNoProgress`.
+Source read failures preserve the cause's text and every wrapped error for `errors.Is` and `errors.As`, while returning `false` for `errors.Is(err, io.EOF)` so a broken transport or truncated compressed stream wrapping `io.EOF` is never mistaken for a clean end. A source returning `(0, nil)` 100 consecutive times fails with `io.ErrNoProgress`.
 
 ## Error and warning taxonomy
 

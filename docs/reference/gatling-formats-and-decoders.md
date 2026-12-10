@@ -40,21 +40,21 @@ Tab-separated records terminated by `\n` or `\r\n`. A lone space (`" "`) in `RUN
 | `ERROR` | `KindError` | 3+ (`ERROR`, `Message`, `Timestamp`) | `Message` may contain tabs; timestamp is trailing field |
 
 - **Lenient mode (`VerdictUnverified`):** accepts surplus fields on records; for `ERROR`, scans backward from the final field for the last field that parses as a signed integer timestamp.
-- **Bounds:** `text.MaxLineLen` (`1 MiB`), `maxAssertionBytes` (`8 MiB`), string interner capped at `4096` entries of `<= 256` bytes.
+- **Bounds:** `text.MaxLineLen` (`1 MiB` per line), `8 MiB` total preamble assertion payloads, and a string interner capped at `4096` entries of `<= 256` bytes.
 
 ### Binary format (`gatling/binary`)
 
-Big-endian `int32`/`int64` stream with a leading `kindRun` (`0`) record followed by `kindRequest` (`1`), `kindUser` (`2`), `kindGroup` (`3`), and `kindError` (`4`).
+Big-endian `int32`/`int64` stream opening with a run header record (`0`, corresponding to `KindRun`), followed by request (`1`, `KindRequest`), user (`2`, `KindUser`), group (`3`, `KindGroup`), and error (`4`, `KindError`) records.
 
 - **Strings:** `int32` byte length, payload bytes, and (when length > 0) a 1-byte coder (`0` = Latin-1, `1` = UTF-16LE; unpaired surrogates fail with `*gatling.SyntaxError`).
 - **String cache:** cached strings use an `int32` index (`> 0` introduces sequential 1-based entry; `< 0` references `-index`; `0` is invalid). Must be read from byte `0`.
 - **Timestamps:** `int32` millisecond offsets from `Header.Start`; negative offsets decode as `gatling.AbsentTimestamp`.
 - **Run ID:** binary run records carry no separate `RunID`; `Header.RunID` is set to `SimulationClass`.
-- **Bounds:** `binary.MaxStringLen` (`1 MiB`), `readBufferSize` (`64 KiB`), `maxVersionLen` (`64`), `maxGroupDepth` (`1024`), `maxScenarios` (`65536`), `maxScenarioBytes` (`1 MiB`), `maxAssertions` (`65536`), `maxAssertionBytes` (`8 MiB`), `maxCacheBytes` (`12 MiB`). Peak heap stays under `32 MiB`.
+- **Bounds:** `binary.MaxStringLen` (`1 MiB` per string or assertion payload), `64 KiB` read buffer, `64`-byte version string ceiling, `1024` maximum group nesting depth, `65536` scenarios (`1 MiB` retained total including 16-byte string headers), `65536` assertions (`8 MiB` retained total including 16-byte string headers), and `12 MiB` string cache ceiling (including 16-byte string headers). Peak heap stays under `32 MiB`.
 
-### Shared wire-to-model rules (`internal/wire`)
+### Shared wire-to-model rules
 
-- **Run start ceiling:** `wire.MaxRunStart` (`math.MaxInt64 - math.MaxInt32`) is enforced by both codecs so `Header.Start + int32` cannot overflow `int64`.
+- **Run start bounds:** Both codecs refuse a run start earlier than the Unix epoch (`0`) or later than `math.MaxInt64 - math.MaxInt32` ms with `*gatling.SyntaxError`, so resolving `int32` millisecond offsets against `Header.Start` cannot overflow `int64`.
 - **Negative timestamps:** `gatling.AbsentTimestamp` (`math.MinInt64`) or any negative timestamp converts to zero `time.Time`.
 - **Durations:** `Sample.Duration` and `GroupSample.Duration` are unset when `Start < 0`, `End < Start`, or `(End - Start) > math.MaxInt64/int64(time.Millisecond)`. `GroupSample.CumulatedDuration` is unset when `CumulatedResponseTime < 0` or past that millisecond limit.
 - **Wrong-format detection:** passing a binary log to `text.NewReader`/`NewRunReader` or a text log to `binary.NewReader`/`NewRunReader` returns `*gatling.UnsupportedFormatError` instead of `*gatling.SyntaxError`.

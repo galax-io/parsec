@@ -10,11 +10,11 @@ Hands-on, step-by-step lessons if you are new to `parsec` and want to build a wo
 
 ## [How-to guides](how-to/README.md)
 
-Task-oriented recipes for practitioners integrating `parsec` into a CLI, live sidecar, or release gate, or maintaining the repository's corpus and checks.
+Task-oriented recipes for practitioners integrating `parsec` into a CLI, live sidecar, or release gate.
 
 ## [Reference](reference/README.md)
 
-Factual specifications of the public package map, canonical `model` types, Gatling wire formats and limits, and OpenNFR/CI verification gates—paired with [pkg.go.dev](https://pkg.go.dev/github.com/galax-io/parsec) godoc.
+Factual specifications of the public package map, canonical `model` types, and Gatling wire formats and limits—paired with [pkg.go.dev](https://pkg.go.dev/github.com/galax-io/parsec) godoc.
 
 ## [Explanation](explanation/README.md)
 
