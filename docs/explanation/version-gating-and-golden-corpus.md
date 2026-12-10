@@ -30,4 +30,4 @@ The corpus simulation (`testdata/corpus/gatling/simulation/`) runs identically a
 
 Up to `3.12.x`, the probe's assertions are declared once in `nfr.yaml` (an OpenNFR `RequirementSet`) and rendered by `gatling-picatinny` (`OpenNfrAssertions.fromYaml`). From `3.13.0` onward, the probe uses Gatling's plain Scala DSL (`scala-plain`) instead. That split is driven by how the two log formats encode group names: the simulation declares a group named `inner, with comma` to prove comma-splitting in the text decoder is lossless, but Gatling's text logger rewrites the comma to a space (`inner  with comma`) while the binary logger preserves the comma verbatim. Because OpenNFR selectors match literal recorded names, a single `nfr.yaml` cannot spell that group path for both formats at once.
 
-For the exact supported ranges and OpenNFR schema gate details, see [Gatling formats and decoders](../reference/gatling-formats-and-decoders.md) and [Corpus, OpenNFR, and quality gates](../reference/corpus-opennfr-and-gates.md).
+For the exact supported ranges and wire format details, see [Gatling formats and decoders](../reference/gatling-formats-and-decoders.md).
