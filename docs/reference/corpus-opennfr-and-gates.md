@@ -14,7 +14,7 @@ Each supported Gatling version has an unmodified recording captured from `testda
 | `3.14.9/` | 3.14.9 | Binary | `console.txt`, `index.html` (tables baked into HTML; JSON removed in Gatling 3.14.0) |
 | `3.15.1/` | 3.15.1 | Binary | `console.txt`, `index.html` |
 
-`testdata/corpus/gatling/lastrun/` holds a recorded `lastRun.txt` multi-simulation Maven fixture for `gatling/run` integration tests.
+`testdata/corpus/gatling/lastrun/` holds a recorded `lastRun.txt` multi-run Maven fixture for `gatling/run` integration tests.
 
 ### Report verification rules
 
