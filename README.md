@@ -154,6 +154,15 @@ The full promise, and what it covers, is in [CHANGELOG.md](CHANGELOG.md).
 pre-approved anywhere: `go.mod` naming no requirement is the intended steady state, not a property of
 a young project.
 
+## Documentation
+
+Full documentation lives in [docs/](docs/README.md), organized into four sections:
+
+- [Tutorials](docs/tutorials/README.md) — step-by-step lessons that walk through building a working Go program against a real Gatling log.
+- [How-to guides](docs/how-to/README.md) — task-oriented recipes for folding runs, following live logs, recording new Gatling versions, and running local checks.
+- [Reference](docs/reference/README.md) — package maps, canonical `model` contracts, Gatling wire formats and limits, and OpenNFR/CI quality gates.
+- [Explanation](docs/explanation/README.md) — architectural context and design rationale behind statistics exclusion, version gating, and bounded-memory streaming.
+
 ## What it will not do
 
 Compute statistics. Counts, means, percentiles, response-time ranges and per-interval series belong
