@@ -1,6 +1,6 @@
 # Gatling formats and decoders
 
-Four packages implement Gatling run discovery and decoding on `main`: `gatling/run`, `gatling/simlog`, `gatling`, `gatling/text`, and `gatling/binary`.
+Five packages implement Gatling run discovery and decoding on `main`: `gatling/run`, `gatling/simlog`, `gatling`, `gatling/text`, and `gatling/binary`.
 
 ## Supported versions and format detection
 
@@ -21,7 +21,7 @@ Examines at most `gatling.DetectSize` (`10`) leading bytes without inspecting fi
 
 ### `gatling.ParseVersion` and `gatling.Policy`
 
-- `ParseVersion(s)` accepts only plain `MAJOR.MINOR.PATCH` decimal integers (no `v` prefix, spaces, or pre-release/snapshot suffixes); non-release strings fail with `*gatling.VersionError{Parsed: false}`.
+- `ParseVersion(s)` accepts only plain `MAJOR.MINOR.PATCH` decimal integers (no `v` prefix, spaces, or pre-release/snapshot suffixes); codec constructors refuse non-release strings with `*gatling.VersionError{Parsed: false}`.
 - `Policy.Apply(found, opts...)` runs once in the preamble/run record before any event record is decoded and returns `VerdictAccepted`, `VerdictRefused`, or `VerdictUnverified`.
 
 ## Wire formats and limits
