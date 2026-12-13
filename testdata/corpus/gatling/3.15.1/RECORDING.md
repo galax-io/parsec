@@ -75,3 +75,7 @@ opening the file still shows every figure this run reported; only the charts are
 
 The console summary exists only because it was redirected at run time, and nothing here can be
 recovered from a run that has already finished.
+
+**One edit after capture**: the recording machine's absolute paths in `console.txt` were replaced
+with `/path/to/parsec` (the checkout) and `/path/to/home` (the home directory), line for line.
+Nothing else in it differs from what the run printed.

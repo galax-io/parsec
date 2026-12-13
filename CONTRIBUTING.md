@@ -68,7 +68,7 @@ go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime 90s ./gatling/
 
 ## 6. Record a new Gatling version and widen the supported range
 
-Each supported Gatling version has an unmodified recording under `testdata/corpus/gatling/<version>/` captured from [`testdata/corpus/gatling/simulation/`](testdata/corpus/gatling/simulation/README.md) against the local HTTP stub (`testdata/corpus/gatling/simulation/stub/main.go` on `127.0.0.1:8089`).
+Each supported Gatling version has a recording under `testdata/corpus/gatling/<version>/` captured from [`testdata/corpus/gatling/simulation/`](testdata/corpus/gatling/simulation/README.md) against the local HTTP stub (`testdata/corpus/gatling/simulation/stub/main.go` on `127.0.0.1:8089`). A recording is committed unmodified; the one exception is that the recording machine's paths in `console.txt` are replaced with `/path/to/…` placeholders.
 
 1. **Capture the corpus entry:** dispatch `.github/workflows/record-corpus.yml` with the three-component `MAJOR.MINOR.PATCH` version and download the resulting artifact:
 
