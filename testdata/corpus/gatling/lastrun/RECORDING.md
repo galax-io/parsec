@@ -88,6 +88,10 @@ lost here only because Gatling 3.15.1 writes no `global_stats.json` or `stats.js
 `console.txt` is the full Maven output of all three runs, including run 1's dependency resolution,
 with a header naming the exact command each time.
 
+**One edit after capture**: the recording machine's absolute paths in `console.txt` were replaced
+with `/path/to/parsec` (the checkout) and `/path/to/home` (the home directory), line for line.
+Nothing else in it differs from what the run printed.
+
 ## Reproducing it
 
 ```sh
