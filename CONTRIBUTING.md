@@ -4,7 +4,7 @@ Thank you for contributing to `parsec`. For repository conventions and governanc
 
 ## 1. Set up hooks once per clone
 
-The pre-commit hook (`.githooks/pre-commit`) delegates staged formatting (`shfmt -i 2 -ci -w` for `*.sh` and `gofmt -w` for `*.go`) to `lefthook` via [`lefthook.yml`](lefthook.yml). Install the hook prerequisites first (on macOS with Homebrew: `brew install lefthook shfmt`), then enable `.githooks/` for the clone:
+The pre-commit hook (`.githooks/pre-commit`) delegates staged formatting (`shfmt -i 2 -ci -w` for `*.sh` and `gofmt -w` for `*.go`) and Go linting (`go vet`, `golangci-lint run`) to `lefthook` via [`lefthook.yml`](lefthook.yml). Install the hook prerequisites first (on macOS with Homebrew: `brew install lefthook shfmt golangci-lint`), then enable `.githooks/` for the clone:
 
 ```bash
 scripts/install-hooks.sh
