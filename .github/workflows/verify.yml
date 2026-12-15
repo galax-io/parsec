@@ -3,7 +3,7 @@ name: verify
 # The gate set, defined once and called from the pull-request path (ci.yml). Adding
 # a gate means adding a job here and nowhere else: the caller reaches all of them
 # through one `uses:` job, which fails when any job inside fails. A release runs the
-# checks AGENTS.md names (release-build.yml).
+# checks AGENTS.md names (the CI behind the tag `release.sh` makes).
 #
 # Job names are a contract — see specs/001-ci-release-automation/contracts/workflows.md.
 

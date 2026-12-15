@@ -59,7 +59,7 @@ suite_seconds: 29
 
 ### Shell (`cwd: .`)
 
-- Every script under `scripts/` and `.githooks/` ships with a hermetic `*_test.sh` suite (`scripts/check-compat_test.sh`, `scripts/check-coverage_test.sh`, `scripts/check-pins_test.sh`, `scripts/check-speckit_test.sh`, `scripts/release-phase_test.sh`, `.githooks/post-checkout_test.sh`).
+- Every script under `scripts/` and `.githooks/` ships with a hermetic `*_test.sh` suite (`scripts/check-compat_test.sh`, `scripts/check-coverage_test.sh`, `scripts/check-pins_test.sh`, `scripts/check-speckit_test.sh`, `scripts/release_workflow_test.sh`, `.githooks/post-checkout_test.sh`).
 - Exemplar: `scripts/check-speckit_test.sh`.
 
 ## Notes and constraints
