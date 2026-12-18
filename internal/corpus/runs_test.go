@@ -59,6 +59,21 @@ func TestParseRuns(t *testing.T) {
 			spec: "3.15.1=/runs/ok;garbage",
 			fail: "is not version=dir",
 		},
+		{
+			name: "an entry with an empty directory fails",
+			spec: "3.14.9=",
+			fail: "3.14.9=",
+		},
+		{
+			name: "an entry with a whitespace-only directory fails",
+			spec: "3.14.9=   ",
+			fail: "3.14.9=",
+		},
+		{
+			name: "one empty directory fails the whole value",
+			spec: "3.15.1=/runs/ok;3.14.9=",
+			fail: "3.14.9=",
+		},
 	}
 
 	for _, tt := range tests {

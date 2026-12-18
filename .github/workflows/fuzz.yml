@@ -45,19 +45,8 @@ jobs:
         # indistinguishable from a green run otherwise.
         run: |
           set -euo pipefail
-          pairs=""
-          for pkg in $(go list ./...); do
-            for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
-              pairs="$pairs$pkg $target\n"
-            done
-          done
-          matrix=$(printf '%b' "$pairs" | jq -Rsc '
-            split("\n") | map(select(length > 0) | split(" ") | {package: .[0], target: .[1]})')
+          matrix=$(bash scripts/check-fuzz-targets.sh)
           echo "$matrix" | jq .
-          if [ "$(echo "$matrix" | jq 'length')" -eq 0 ]; then
-            echo "no Fuzz target found in the module"
-            exit 1
-          fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   fuzz:

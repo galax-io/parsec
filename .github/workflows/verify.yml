@@ -56,7 +56,7 @@ jobs:
         # gate exists to reject.
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: go mod tidy is clean
-        run: go mod tidy && git diff --exit-code
+        run: bash scripts/check-tidy.sh
       - name: go vet
         run: go vet ./...
       - name: go build
@@ -255,28 +255,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: model and gatling depend on the standard library only
-        run: |
-          set -euo pipefail
-          seen=0
-          for pkg in ./model/... ./gatling/...; do
-            if go list "$pkg" >/dev/null 2>&1; then
-              seen=1
-              # A dependency is third-party when it is neither the standard library nor one
-              # of this module's own packages; a path pattern cannot tell those apart, and
-              # `go list -deps` prints the queried package itself.
-              deps=$(go list -deps -f '{{if not .Standard}}{{if not .Module.Main}}{{.ImportPath}}{{end}}{{end}}' "$pkg")
-              if [ -n "$deps" ]; then
-                echo "non-stdlib dependency found in $pkg:"
-                echo "$deps"
-                exit 1
-              fi
-            fi
-          done
-          # Say so rather than passing quietly: a gate that silently checked nothing
-          # reads exactly like a gate that checked everything and was satisfied.
-          if [ "$seen" -eq 0 ]; then
-            echo "neither model/ nor gatling/ exists yet; the boundary check had nothing to check"
-          fi
+        run: bash scripts/check-deps.sh
 
   vuln:
     needs: quick
