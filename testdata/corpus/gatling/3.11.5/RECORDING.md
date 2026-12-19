@@ -58,4 +58,4 @@ So `src/test/resources/nfr.yaml` describes the probe **as it is now**, not the r
 re-running the probe today does not reproduce this log. That is the same rule the rest of this note
 follows: a recording is captured once and is never re-made. What it proves is unchanged — the decoder
 must still turn these bytes into the record stream beside them — and the numbers it is held to are
-its own `js/global_stats.json` and `js/stats.json`, not the current document.
+its own `global_stats.json` and `stats.json`, not the current document.
