@@ -73,13 +73,13 @@ runs_dir() {
   for v in "$@"; do mkdir -p "$d/runs/gatling-run-$v"; done
   echo "$d"
 }
-# plan <dir> <event> [summary file] — in <dir>, with a relative runs directory; stdout in out, stderr in err.
+# plan <dir> <event> <versions> [summary file] — in <dir>, with a relative runs directory; stdout in out, stderr in err.
 plan() {
-  local d=$1 event=$2 summary=${3:-}
+  local d=$1 event=$2 versions=$3 summary=${4:-}
   if [ -n "$summary" ]; then
-    out="$(cd "$d" && GITHUB_STEP_SUMMARY="$summary" bash "$script" plan "$event" runs 2>"$tmp/err")"
+    out="$(cd "$d" && GITHUB_STEP_SUMMARY="$summary" bash "$script" plan "$event" runs "$versions" 2>"$tmp/err")"
   else
-    out="$(cd "$d" && env -u GITHUB_STEP_SUMMARY bash "$script" plan "$event" runs 2>"$tmp/err")"
+    out="$(cd "$d" && env -u GITHUB_STEP_SUMMARY bash "$script" plan "$event" runs "$versions" 2>"$tmp/err")"
   fi
   rc=$?
   err="$(cat "$tmp/err")"
@@ -87,19 +87,30 @@ plan() {
 has() { printf '%s\n' "$out" | grep -qxF -- "$1"; }
 hasnt() { ! printf '%s\n' "$out" | grep -q -- "^$1"; }
 
-skip_line='сравнение пропущено: запрошена одна версия'
+one='["3.15.1"]'
+two='["3.12.0", "3.15.1"]'
+skip_line='comparison skipped: a single version was requested'
 
-d="$(runs_dir a6 3.15.1)"
+# flat_dir <name> — what download-artifact leaves for a single artifact: its files right in runs/, no
+# gatling-run-<version> directory.
+flat_dir() {
+  local d="$tmp/$1"
+  mkdir -p "$d/runs"
+  : >"$d/runs/simulation.log"
+  echo "$d"
+}
+
+d="$(flat_dir a6)"
 summary="$tmp/a6.summary"
-plan "$d" workflow_dispatch "$summary"
+plan "$d" workflow_dispatch "$one" "$summary"
 if [ "$rc" -eq 0 ] && has compare=skip && grep -qF -- "$skip_line" "$summary"; then
-  ok "A6: a dispatch with one run prints compare=skip and appends the skip line to the step summary"
+  ok "A6: a dispatch of one version prints compare=skip and appends the skip line to the step summary"
 else
-  bad "A6: a dispatch with one run prints compare=skip and appends the skip line to the step summary" "rc=$rc out=$out summary=$(cat "$summary" 2>/dev/null)"
+  bad "A6: a dispatch of one version prints compare=skip and appends the skip line to the step summary" "rc=$rc out=$out summary=$(cat "$summary" 2>/dev/null)"
 fi
 
 d="$(runs_dir u37 3.12.0 3.15.1)"
-plan "$d" workflow_dispatch "$tmp/u37.summary"
+plan "$d" workflow_dispatch "$two" "$tmp/u37.summary"
 if [ "$rc" -eq 0 ] && has compare=run && has partial=1; then
   ok "U37: a dispatch with two runs prints compare=run and partial=1"
 else
@@ -107,7 +118,7 @@ else
 fi
 
 d="$(runs_dir u38 3.15.1)"
-plan "$d" schedule "$tmp/u38.summary"
+plan "$d" schedule "" "$tmp/u38.summary"
 if [ "$rc" -eq 0 ] && has compare=run && hasnt partial; then
   ok "U38: a schedule with one run prints compare=run and no partial"
 else
@@ -116,15 +127,15 @@ fi
 
 d="$tmp/u39"
 mkdir -p "$d/runs"
-plan "$d" workflow_dispatch "$tmp/u39.summary"
+plan "$d" workflow_dispatch "$two" "$tmp/u39.summary"
 [ "$rc" -eq 1 ] && ok "U39: no gatling-run-* directory exits 1" || bad "U39: no gatling-run-* directory exits 1" "rc=$rc out=$out"
 d="$tmp/u39b"
 mkdir -p "$d/runs"
-plan "$d" schedule "$tmp/u39b.summary"
+plan "$d" schedule "" "$tmp/u39b.summary"
 [ "$rc" -eq 1 ] && ok "U39: no gatling-run-* directory exits 1 on a schedule too" || bad "U39: no gatling-run-* directory exits 1 on a schedule too" "rc=$rc out=$out"
 
 d="$(runs_dir u40 3.12.0 3.15.1)"
-plan "$d" schedule "$tmp/u40.summary"
+plan "$d" schedule "" "$tmp/u40.summary"
 want="runs=3.12.0=$d/runs/gatling-run-3.12.0;3.15.1=$d/runs/gatling-run-3.15.1"
 if [ "$rc" -eq 0 ] && has "$want"; then
   ok "U40: runs= holds <version>=<absolute dir> joined by ';' though the runs directory is relative"
@@ -132,26 +143,63 @@ else
   bad "U40: runs= holds <version>=<absolute dir> joined by ';' though the runs directory is relative" "rc=$rc out=$out wanted $want"
 fi
 
-d="$(runs_dir u41 3.15.1)"
+d="$(flat_dir u41)"
 summary="$tmp/u41.summary"
 printf '## Gatling canary — across versions\n' >"$summary"
-plan "$d" workflow_dispatch "$summary"
+plan "$d" workflow_dispatch "$one" "$summary"
 if grep -qxF '## Gatling canary — across versions' "$summary" && grep -qF -- "$skip_line" "$summary"; then
   ok "U41: the skip line is appended and the earlier summary is kept"
 else
   bad "U41: the skip line is appended and the earlier summary is kept" "summary=$(cat "$summary")"
 fi
 
-d="$(runs_dir u65 3.15.1)"
-plan "$d" workflow_dispatch
+d="$(flat_dir u65)"
+plan "$d" workflow_dispatch "$one"
 if [ "$rc" -eq 0 ] && has compare=skip && printf '%s\n' "$err" | grep -qF -- "$skip_line"; then
   ok "U65: GITHUB_STEP_SUMMARY unset: compare=skip, exit 0, the skip line on stderr"
 else
   bad "U65: GITHUB_STEP_SUMMARY unset: compare=skip, exit 0, the skip line on stderr" "rc=$rc out=$out err=$err"
 fi
 
+# U72: a dispatch whose versions are not a list is not a decision.
+d="$(runs_dir u72 3.12.0 3.15.1)"
+for versions in "" '"3.15.1"' '[]' 'not json'; do
+  plan "$d" workflow_dispatch "$versions" "$tmp/u72.summary"
+  if [ "$rc" -eq 1 ] && hasnt compare=; then
+    ok "U72: a dispatch with versions '$versions' exits 1 and decides nothing"
+  else
+    bad "U72: a dispatch with versions '$versions' exits 1 and decides nothing" "rc=$rc out=$out"
+  fi
+done
+
+# ---- count, told the event ----------------------------------------------------
+# counts_on <name> <event> <log lines> <want rc> <summary says why: yes|no>
+nothing_line='comparison skipped: no two of the requested versions can be compared'
+counts_on() {
+  local name=$1 event=$2 lines=$3 want_rc=$4 want_line=$5 said=no
+  local log="$tmp/on.json" summary="$tmp/on.summary"
+  printf '%s' "$lines" >"$log"
+  printf 'earlier\n' >"$summary"
+  out="$(GITHUB_STEP_SUMMARY="$summary" bash "$script" count "$log" "$event" 2>/dev/null)"
+  rc=$?
+  grep -qF -- "$nothing_line" "$summary" && said=yes
+  if [ "$rc" -eq "$want_rc" ] && [ "$said" = "$want_line" ] && grep -qxF earlier "$summary"; then
+    ok "$name"
+  else
+    bad "$name" "rc=$rc said=$said out=$out, wanted rc=$want_rc said=$want_line"
+  fi
+}
+test_fail='{"Action":"fail","Package":"p","Test":"TestCanaryCrossVersion","Elapsed":0}'
+counts_on "U67: a dispatch whose comparisons were all skipped exits 0 and the summary says why" workflow_dispatch "$test_skip"$'\n'"$pkg_pass"$'\n' 0 yes
+counts_on "U67: a dispatch with a passed comparison does not call it skipped" workflow_dispatch "$test_pass"$'\n'"$test_skip"$'\n' 0 no
+counts_on "U68: a dispatch with an empty log exits 1" workflow_dispatch "" 1 no
+counts_on "U68: a dispatch whose log names no test exits 1" workflow_dispatch "$pkg_pass"$'\n' 1 no
+counts_on "U68: a dispatch with a failed comparison and no passed one exits 1" workflow_dispatch "$test_skip"$'\n'"$test_fail"$'\n' 1 no
+counts_on "U69: a schedule whose comparisons were all skipped exits 1" schedule "$test_skip"$'\n' 1 no
+counts_on "U69: a pull request whose comparisons were all skipped exits 1" pull_request "$test_skip"$'\n' 1 no
+
 # ---- U42: usage ---------------------------------------------------------------
-for args in "bogus" "" "count" "plan" "plan schedule"; do
+for args in "bogus" "" "count" "plan" "plan schedule" "plan schedule runs" "count a b c"; do
   # shellcheck disable=SC2086 # the arguments are the words of the case
   out="$(bash "$script" $args 2>&1)"
   rc=$?

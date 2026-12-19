@@ -41,6 +41,12 @@ decides "U27: documentation together with a source file is code" code=true READM
 decides "U28: nfr.yaml.bak alone is not code (the guarded path is matched exactly)" code=false "$mirror.bak"
 decides "U29: a change set of one blank line is code, as ci.yml does today" code=true ""
 
+# U70: a pipe that closes early must not turn code into documentation: the code path comes first, a long list after it.
+many=()
+for i in $(seq 1 5000); do many+=("docs/some/long/path/page-$i.md"); done
+decides "U70: a code path before 5000 documentation paths is code" code=true a.go "${many[@]}"
+decides "U70: 5000 documentation paths alone are not code" code=false "${many[@]}"
+
 # U60: nothing on stdin at all.
 out="$(bash "$script" </dev/null 2>"${TMPDIR:-/tmp}/check-changes-stderr.$$")"
 rc=$?

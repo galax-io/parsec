@@ -23,7 +23,7 @@ A contributor pushes a change and, without asking anyone, learns whether it is m
 1. **Given** a change whose source files are not formatted to the project's canonical style, **When** verification runs, **Then** the change is blocked and the report names the offending files.
 2. **Given** a change that adds a third-party import to a package declared standard-library-only, **When** verification runs, **Then** the change is blocked and the report names both the package and the forbidden dependency.
 3. **Given** a change that leaves the dependency manifest untidy, **When** verification runs, **Then** the change is blocked and the report shows the difference.
-4. **Given** a change that touches only Markdown, `docs/`, `specs/` or `.specify/`, **When** verification runs, **Then** no code gate runs and the change is mergeable on review alone.
+4. **Given** a change that touches only Markdown, `docs/`, `specs/` or `.specify/`, and no file of `specs/` that a gate reads (FR-002), **When** verification runs, **Then** no code gate runs and the change is mergeable on review alone.
 5. **Given** a change that lowers a package below its coverage floor, **When** verification runs, **Then** the resulting coverage is reported against that floor.
 6. **Given** verification has passed, **When** a maintainer looks at the change, **Then** one required verdict tells them it is mergeable; they do not have to open individual job logs to find out.
 7. **Given** a contributor who authored the change, **When** they attempt to merge without a passing verdict, **Then** the merge is refused.

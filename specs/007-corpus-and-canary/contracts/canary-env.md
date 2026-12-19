@@ -25,6 +25,11 @@ A skip can never pass for a run: the workflow counts passing tests and fails the
 is zero. In the `compare` job `scripts/check-canary-compare.sh count` does it; in the `run` job the
 count stays in the step itself.
 
+A run by hand may ask for versions that cannot be held to each other: a single one, or ones with no
+comparable pair, such as a version above the supported range beside one supported version. Then the
+`compare` job compares nothing, passes and says so in the job summary; each version is still held to
+its own report in the `run` job. On any other event comparing nothing fails the job.
+
 ## What is extended
 
 **Both codecs read the same variable.** Today only `gatling/text` does. `gatling/binary` gains its

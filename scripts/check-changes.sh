@@ -48,9 +48,17 @@ for path in "${paths[@]}"; do
   done
 done
 
-if printf '%s\n' "${paths[@]}" | grep -qvE '(\.md$|^docs/|^specs/|^\.specify/)'; then
-  echo "code=true"
-else
-  echo "documentation only; the code gates have nothing to verify" >&2
-  echo "code=false"
-fi
+# Matched here and not through `printf | grep -q`: grep leaves at its first match, printf dies of the
+# closed pipe, and under pipefail a long change set with code in it would read as documentation.
+for path in "${paths[@]}"; do
+  case "$path" in
+    *.md | docs/* | specs/* | .specify/*) ;;
+    *)
+      echo "code=true"
+      exit 0
+      ;;
+  esac
+done
+
+echo "documentation only; the code gates have nothing to verify" >&2
+echo "code=false"

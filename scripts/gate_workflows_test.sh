@@ -70,8 +70,10 @@ a5_refuses() {
   (
     cd "$ROOT" || exit 1
     unset PARSEC_CANARY_RUNS
-    PARSEC_CANARY_PARTIAL=1 go test -tags=canary -count=1 -run "$compare_run_expr" -json ./gatling/text/ ./gatling/binary/ >"$a5_log" 2>/dev/null
-  )
+    PARSEC_CANARY_PARTIAL=1 go test -tags=canary -count=1 -run "$compare_run_expr" -json ./gatling/text/ ./gatling/binary/ >"$a5_log"
+  ) || return 1
+  # The tests were reached and skipped: a log with no test in it would be refused for another reason.
+  jq -e -s 'any(.[]; .Action == "skip" and .Test != null)' "$a5_log" >/dev/null || return 1
   ! bash "$ROOT/scripts/check-canary-compare.sh" count "$a5_log" >/dev/null 2>&1
 }
 check 'A5: the -run of the compare step run without PARSEC_CANARY_RUNS leaves no passed test, so count refuses it' a5_refuses
@@ -84,6 +86,10 @@ check 'U49: the go test step of compare runs only when the plan says compare == 
 check 'U49: count is in the same step as go test' contains_text "$test_step" 'check-canary-compare\.sh count'
 check 'U49: count comes after go test in that step' count_after_go_test "$test_step"
 check 'U49: the values reach the step through env:' contains_text "$test_step" 'PARSEC_CANARY_RUNS: \$\{\{ steps\.plan\.outputs\.runs \}\}'
+plan_step="$(step_of "$CANARY" compare 'check-canary-compare.sh plan')"
+check 'U71: the plan step is given the requested versions through env:' contains_text "$plan_step" 'VERSIONS: \$\{\{ inputs\.versions \}\}'
+check 'U71: plan reads the versions, not only the directories' contains_text "$plan_step" 'check-canary-compare\.sh plan "\$GITHUB_EVENT_NAME" runs "\$VERSIONS"'
+check 'U71: count is told the event' contains_text "$test_step" 'check-canary-compare\.sh count compare\.json "\$GITHUB_EVENT_NAME"'
 check 'U50: the run job carries no condition on the compare decision' lacks_text "$run_job" 'steps\.plan|outputs\.compare|check-canary-compare'
 
 printf '\ngate_workflows_test: %d passed, %d failed\n' "$pass" "$fail"

@@ -145,15 +145,19 @@ jobs:
           path: runs
       - name: decide whether there is anything to compare
         id: plan
+        env:
+          # Empty on a schedule, which asks for no versions of its own; plan reads it on a dispatch.
+          VERSIONS: ${{ inputs.versions }}
         run: |
           set -euo pipefail
           echo "## Gatling canary — across versions" >> "$GITHUB_STEP_SUMMARY"
-          bash scripts/check-canary-compare.sh plan "$GITHUB_EVENT_NAME" runs >> "$GITHUB_OUTPUT"
+          bash scripts/check-canary-compare.sh plan "$GITHUB_EVENT_NAME" runs "$VERSIONS" >> "$GITHUB_OUTPUT"
       - name: hold every fresh run to every other
         # A dispatch naming a chosen subset is not the gate that holds the supported
         # range to the canary — asking for one version to debug it must not red the
-        # build for the four it did not ask for. The plan step leaves PARTIAL set for it,
-        # and skips the comparison when there is a single run to compare.
+        # build for the four it did not ask for. The plan step leaves PARTIAL set for it and
+        # skips the comparison of a single version; count accepts versions that cannot be held
+        # to each other. Both say so in the summary. On any other event comparing nothing fails.
         if: steps.plan.outputs.compare == 'run'
         env:
           PARSEC_CANARY_RUNS: ${{ steps.plan.outputs.runs }}
@@ -166,4 +170,4 @@ jobs:
             jq -r 'select(.Action == "output") | .Output' compare.json | grep -E 'FAIL|Gatling|\.go:[0-9]+:' | tail -60
             exit 1
           fi
-          bash scripts/check-canary-compare.sh count compare.json
+          bash scripts/check-canary-compare.sh count compare.json "$GITHUB_EVENT_NAME"
