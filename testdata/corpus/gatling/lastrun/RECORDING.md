@@ -8,7 +8,7 @@ nothing has been edited.
 This is **not a decoder corpus entry.** The logs here are Gatling 3.15.1, which
 `testdata/corpus/gatling/3.15.1/` already covers with its own report and `records.golden`. What is
 recorded here is the *results root* — the directory layout a build tool leaves behind, and the
-`lastRun.txt` inside it — which is what `gatling.FindRun` reads. See
+`lastRun.txt` inside it — which is what `run.Find` reads. See
 `specs/009-gatling-run-discovery/`.
 
 | Fact | Value |

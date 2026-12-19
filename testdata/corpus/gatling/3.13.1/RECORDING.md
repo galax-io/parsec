@@ -2,7 +2,8 @@
 
 Recorded 2026-09-06 from a real run of `testdata/corpus/gatling/simulation/`
 (`io.galaxio.parsec.corpus.CorpusSimulation`) against the stub in `simulation/stub`.
-Everything beside this note is exactly as Gatling wrote it; nothing has been edited.
+Everything beside this note except `records.golden`, which is this decoder's own output, is exactly as
+Gatling wrote it, save for the one edit to `console.txt` described at the end.
 
 | Fact | Value |
 |---|---|

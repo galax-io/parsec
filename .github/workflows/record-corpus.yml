@@ -208,8 +208,9 @@ jobs:
             echo
             echo "Recorded $(date -u +%Y-%m-%d) by .github/workflows/record-corpus.yml from a real run of"
             echo "\`testdata/corpus/gatling/simulation/\` (\`io.galaxio.parsec.corpus.CorpusSimulation\`)"
-            echo "against the stub in \`simulation/stub\`. Everything beside this note is exactly as"
-            echo "Gatling wrote it; nothing has been edited."
+            echo "against the stub in \`simulation/stub\`. Everything beside this note except"
+            echo "\`records.golden\`, which is this decoder's own output, is exactly as Gatling wrote it;"
+            echo "nothing has been edited."
             echo
             echo "| Fact | Value |"
             echo "|---|---|"
