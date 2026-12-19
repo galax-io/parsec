@@ -86,7 +86,8 @@ jobs:
             if [[ "$fail_open" == "true" ]]; then
               echo "base commit could not be resolved; failing open"
               code="true"
-            elif has_changes gatling/ internal/ model/ scripts/ testdata/ ':(top,glob)*.go' go.mod go.sum .golangci.yml .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/fuzz.yml .github/workflows/gatling-canary.yml .github/actions/; then
+            # specs/ is documentation except the mirror the nfr gate reads (FR-002 of spec 001).
+            elif has_changes gatling/ internal/ model/ scripts/ testdata/ specs/003-canonical-model/contracts/nfr.yaml ':(top,glob)*.go' go.mod go.sum .golangci.yml .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/fuzz.yml .github/workflows/gatling-canary.yml .github/actions/; then
               code="true"
             fi
           fi

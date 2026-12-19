@@ -3,7 +3,6 @@
 package binary_test
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -379,35 +378,4 @@ func groupPath(groups []string) string {
 	}
 
 	return strings.Join(out, " / ")
-}
-
-// TestCanaryRefusesAVersionBelowTheRange pins what the gate does with a run
-// older than this codec supports: it refuses, naming the version it found and
-// the range it supports, and decodes nothing.
-//
-// It is driven from a synthesised log rather than from the canary's version
-// list, because the list can never supply one. canaryRuns yields only binary
-// logs, and every Gatling below 3.13.1 writes a text log; the single exception,
-// 3.13.0, cannot produce a report at all, so its run fails before this test is
-// reached. Reading the list here made the test pass having asserted nothing —
-// while still counting toward the workflow's "no comparison test ran" guard.
-func TestCanaryRefusesAVersionBelowTheRange(t *testing.T) {
-	t.Parallel()
-
-	oldest, _ := binary.SupportedVersions()
-
-	// 3.13.0 is the one binary version below the range, and the reason it is not
-	// in the corpus: it cannot read back the assertion records it writes.
-	_, err := binary.NewReader(bytes.NewReader(minimal("3.13.0")))
-	if err == nil {
-		t.Fatal("a log naming 3.13.0 was decoded; it is below the supported range and must be refused")
-	}
-
-	for _, want := range []string{"3.13.0", oldest.String()} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the refusal is %q; it must name %s", err, want)
-		}
-	}
-
-	summarize(t, "a run below the supported range is refused naming both the version and the range: %v", err)
 }

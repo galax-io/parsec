@@ -23,7 +23,7 @@ A contributor pushes a change and, without asking anyone, learns whether it is m
 1. **Given** a change whose source files are not formatted to the project's canonical style, **When** verification runs, **Then** the change is blocked and the report names the offending files.
 2. **Given** a change that adds a third-party import to a package declared standard-library-only, **When** verification runs, **Then** the change is blocked and the report names both the package and the forbidden dependency.
 3. **Given** a change that leaves the dependency manifest untidy, **When** verification runs, **Then** the change is blocked and the report shows the difference.
-4. **Given** a change that touches only Markdown, `docs/`, `specs/` or `.specify/`, **When** verification runs, **Then** no code gate runs and the change is mergeable on review alone.
+4. **Given** a change that touches only Markdown, `docs/`, `specs/` or `.specify/`, and no file of `specs/` that a gate reads (FR-002), **When** verification runs, **Then** no code gate runs and the change is mergeable on review alone.
 5. **Given** a change that lowers a package below its coverage floor, **When** verification runs, **Then** the resulting coverage is reported against that floor.
 6. **Given** verification has passed, **When** a maintainer looks at the change, **Then** one required verdict tells them it is mergeable; they do not have to open individual job logs to find out.
 7. **Given** a contributor who authored the change, **When** they attempt to merge without a passing verdict, **Then** the merge is refused.
@@ -111,7 +111,7 @@ Updates to the module's dependencies, to the automation's own building blocks, t
 #### Verification
 
 - **FR-001**: Every proposed change to code MUST be verified against the project's full published gate set — formatting, dependency-manifest hygiene, static analysis, lint, build, unit tests executed with data-race detection enabled and in randomised order, and the standard-library-only boundary for the packages that declare it — before it becomes mergeable.
-- **FR-002**: A change that touches only Markdown, `docs/`, `specs/` or `.specify/` MUST NOT trigger code gates, and MUST remain mergeable on review alone.
+- **FR-002**: A change that touches only Markdown, `docs/`, `specs/` or `.specify/` MUST NOT trigger code gates, and MUST remain mergeable on review alone, except for a file of `specs/` that a gate reads (`specs/003-canonical-model/contracts/nfr.yaml`, the mirror the `nfr` gate validates): a change to it MUST trigger the code gates.
 - **FR-003**: Verification MUST report each package's test coverage against the floor that applies to it, and MUST make a floor breach visible on the change itself.
 - **FR-004**: A verification result MUST identify which gate failed and where, precisely enough for a contributor to act without first reproducing the failure locally.
 - **FR-005**: Verification MUST NOT be skippable, overridable or re-triggerable into a pass by the author of the change.

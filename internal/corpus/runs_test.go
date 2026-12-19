@@ -50,6 +50,21 @@ func TestParseRuns(t *testing.T) {
 			fail: "is not version=dir",
 		},
 		{
+			name: "an entry with an empty directory fails, naming the entry",
+			spec: "3.14.9=",
+			fail: `entry "3.14.9=" has no directory`,
+		},
+		{
+			name: "an entry whose directory is only space fails, naming the entry",
+			spec: "3.14.9=   ",
+			fail: `entry "3.14.9=" has no directory`,
+		},
+		{
+			name: "an empty directory in the second entry fails the whole value",
+			spec: "3.14.9=/ok;3.15.1=",
+			fail: `entry "3.15.1=" has no directory`,
+		},
+		{
 			name: "a version that is not a version fails",
 			spec: "not-a-version=/runs/x",
 			fail: corpus.RunsEnv,

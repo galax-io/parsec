@@ -73,11 +73,11 @@ required check never reports and a documentation-only pull request is blocked fo
 
 | Job | Command | Blocking |
 |---|---|---|
-| `quick` | `test -z "$(gofmt -l .)"`, `go mod tidy && git diff --exit-code`, `go vet ./...`, `go build ./...` | yes |
+| `quick` | `test -z "$(gofmt -l .)"`, `scripts/check-tidy.sh`, `go vet ./...`, `go build ./...` | yes |
 | `lint` | `golangci/golangci-lint-action` at the pinned version, over both build configurations | yes |
 | `test` | `go test -race -shuffle=on ./...` | yes |
 | `e2e` | `go test -tags=integration -race -shuffle=on -json ./internal/e2e/...` ▸ `scripts/e2e-inventory.sh`, under `set -o pipefail` | yes |
-| `deps` | stdlib-only boundary for `./model/...` and `./gatling/...`, excluding the module's own packages | yes |
+| `deps` | `scripts/check-deps.sh`: stdlib-only boundary for `./model/...` and `./gatling/...`, tests included, excluding the module's own packages | yes |
 | `vuln` | `go run golang.org/x/vuln/cmd/govulncheck@<pinned> ./...` | yes |
 | `coverage` | `go test -coverprofile` ▸ `scripts/check-coverage.sh --enforce` | yes |
 | `nfr` | the corpus probe's OpenNFR document against the published schema, validator and schema ref both pinned | yes |
@@ -104,8 +104,8 @@ Four of these rows are exact for a reason, because the obvious shorter form of e
   inventory itself is satisfied. The step sets `shell: bash` and `set -o pipefail`.
 - **`go list -deps` prints the queried package itself.** Matching any path with a dot in the first
   segment therefore flags `github.com/galax-io/parsec/model` — the module's own package — so the
-  check must exclude the module path before deciding. Today, with `model/` and `gatling/` absent,
-  the job is a deliberate no-op and says so in its output rather than passing silently.
+  check must exclude the module path before deciding. A missing `model/` or `gatling/`, a pattern
+  that names no package and a `go list` that fails each fail the job: nothing was checked.
 
 ## End-to-end inventory
 
