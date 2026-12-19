@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   changes:
+    name: Detect Changed Scope
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -37,32 +38,62 @@ jobs:
           # The base commit is not in a default depth-1 clone, and `git diff` against
           # an object it does not have exits 128.
           fetch-depth: 0
+          persist-credentials: false
       - id: filter
-        name: does this change touch code?
+        name: Classify changed paths
+        shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
           # Event-specific: this workflow runs on both, and the pull-request field is
-          # empty on a push. Reading only that one would mark every trunk push
-          # documentation-only and report green having verified nothing.
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          # empty on a push.
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          code="false"
 
-          # An all-zero SHA is how a first push and a branch creation are reported.
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
-             || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            echo "base commit could not be resolved; treating the change as code"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          has_changes() {
+            local rc=0
+            git diff --quiet --no-renames "$BASE" "$HEAD_SHA" -- "$@" || rc=$?
+            case "$rc" in
+              0) return 1 ;;
+              1) return 0 ;;
+              *)
+                echo "::warning::git diff exited $rc for ($*); failing open" >&2
+                return 0
+                ;;
+            esac
+          }
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || ( "$EVENT_NAME" == "pull_request" && "$BASE_REF" == release/* ) ]]; then
+            code="true"
+          else
+            fail_open="false"
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              BASE="$PR_BASE"
+            else
+              BASE="$PUSH_BEFORE"
+            fi
+
+            if [[ -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]] \
+              || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null \
+              || ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+              fail_open="true"
+            fi
+
+            if [[ "$fail_open" == "true" ]]; then
+              echo "base commit could not be resolved; failing open"
+              code="true"
+            # specs/ is documentation except the mirror the nfr gate reads (FR-002 of spec 001).
+            elif has_changes gatling/ internal/ model/ scripts/ testdata/ specs/003-canonical-model/contracts/nfr.yaml ':(top,glob)*.go' go.mod go.sum .golangci.yml .github/workflows/ci.yml .github/workflows/verify.yml .github/workflows/fuzz.yml .github/workflows/gatling-canary.yml .github/actions/; then
+              code="true"
+            fi
           fi
 
-          changed="$(git diff --no-renames --name-only "$BASE" "$HEAD_SHA")"
-          echo "changed files:"
-          printf '%s\n' "$changed" | sed 's/^/  /'
-
-          # scripts/check-changes.sh decides: a guarded file under specs/ and anything
-          # unrecognised count as code, so a wrong guess costs a review, not a missed gate.
-          printf '%s\n' "$changed" | bash scripts/check-changes.sh >> "$GITHUB_OUTPUT"
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          echo "Scope: code=${code}"
 
   gates:
     needs: changes

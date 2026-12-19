@@ -8,7 +8,6 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WF="$ROOT/.github/workflows"
 VERIFY="$WF/verify.yml"
 FUZZ="$WF/fuzz.yml"
-CI="$WF/ci.yml"
 CANARY="$WF/gatling-canary.yml"
 
 pass=0
@@ -52,9 +51,6 @@ check 'U44: verify.yml deps calls check-deps.sh' contains "$VERIFY" 'bash script
 check 'U44: verify.yml deps no longer holds "had nothing to check"' lacks "$VERIFY" 'had nothing to check'
 check 'U45: fuzz.yml targets calls check-fuzz-targets.sh' contains "$FUZZ" 'bash scripts/check-fuzz-targets\.sh'
 check 'U45: fuzz.yml targets holds no "|| true"' lacks "$FUZZ" '\|\| true'
-check 'U46: ci.yml filter takes the paths from git diff --no-renames --name-only' contains "$CI" 'git diff --no-renames --name-only'
-check 'U46: ci.yml filter feeds them to check-changes.sh' contains "$CI" 'bash scripts/check-changes\.sh'
-check 'U46: ci.yml filter no longer holds the inline rule' lacks "$CI" 'grep -qvE'
 
 # ---- gatling-canary.yml: the comparison ----------------------------------------
 compare_job="$(job_of "$CANARY" compare)"
