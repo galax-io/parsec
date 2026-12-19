@@ -60,11 +60,11 @@ jobs:
           echo "changed files:"
           printf '%s\n' "$changed" | sed 's/^/  /'
 
-          # Documentation-only when every changed path is prose or spec material.
-          # Guessing wrong in this direction costs a review; guessing wrong the other
-          # way lets an unverified change through, which is why anything unrecognised
-          # counts as code.
-          if printf '%s\n' "$changed" | grep -qvE '(\.md$|^docs/|^specs/|^\.specify/)'; then
+          # Non-code when every changed path is prose, spec material, bot config,
+          # or an auxiliary workflow that does not participate in product tests.
+          # ci.yml, verify.yml, fuzz.yml, gatling-canary.yml, scripts/ and any
+          # unrecognised path always count as code (fail-open).
+          if printf '%s\n' "$changed" | grep -qvE '(\.md$|^docs/|^specs/|^\.specify/|^\.github/dependabot\.yml$|^\.github/workflows/(format|rules|secrets|speckit|dependabot-metadata|release|fuzz-nightly|record-corpus)\.yml$|^cliff\.toml$|^catalog-info\.yaml$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "documentation only; the code gates have nothing to verify"
