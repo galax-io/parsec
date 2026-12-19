@@ -176,23 +176,22 @@ func TestAnOverlongVersionPullsAtMostOneBufferFill(t *testing.T) {
 	}
 }
 
-// TestRefusesAVersionBelowTheRange pins what the gate does with a run older
-// than this codec supports: it refuses, naming the version it found and the
-// range it supports, and decodes nothing.
+// TestARunBelowTheRangeIsRefusedNamingTheVersionAndTheRange pins what the gate does with a run
+// older than this codec supports: it refuses, naming the version it found and the range it
+// supports, and decodes nothing.
 //
-// It lives with the ordinary tests rather than behind the canary tag because it
-// uses a synthesised log and never reads PARSEC_CANARY_RUNS; keeping it in the
-// canary compare selection let that step pass with no recorded run compared.
-func TestRefusesAVersionBelowTheRange(t *testing.T) {
+// It is driven from a synthesised log rather than from the canary's version list, because the
+// list can never supply one: every Gatling below 3.13.1 writes a text log, and the single
+// exception, 3.13.0, cannot produce a report at all. It lives here, without the canary tag, so
+// the comparison step of the canary does not count it as a comparison it never made.
+func TestARunBelowTheRangeIsRefusedNamingTheVersionAndTheRange(t *testing.T) {
 	t.Parallel()
 
 	oldest, _ := binary.SupportedVersions()
 
-	// 3.13.0 is the one binary version below the range, and the reason it is not
-	// in the corpus: it cannot read back the assertion records it writes.
-	log := (&builder{}).runRecord("3.13.0", []string{"scenario"}, nil).bytes()
-
-	_, err := binary.NewReader(bytes.NewReader(log))
+	// 3.13.0 is the one binary version below the range, and the reason it is not in the corpus:
+	// it cannot read back the assertion records it writes.
+	_, err := binary.NewReader(bytes.NewReader(minimal("3.13.0")))
 	if err == nil {
 		t.Fatal("a log naming 3.13.0 was decoded; it is below the supported range and must be refused")
 	}

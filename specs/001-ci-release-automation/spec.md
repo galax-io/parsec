@@ -111,7 +111,7 @@ Updates to the module's dependencies, to the automation's own building blocks, t
 #### Verification
 
 - **FR-001**: Every proposed change to code MUST be verified against the project's full published gate set — formatting, dependency-manifest hygiene, static analysis, lint, build, unit tests executed with data-race detection enabled and in randomised order, and the standard-library-only boundary for the packages that declare it — before it becomes mergeable.
-- **FR-002**: A change that touches only Markdown, `docs/`, `specs/` or `.specify/` MUST NOT trigger code gates, and MUST remain mergeable on review alone — except for a file under `specs/` that a gate checks directly (such as `specs/003-canonical-model/contracts/nfr.yaml`), which MUST trigger the code gates.
+- **FR-002**: A change that touches only Markdown, `docs/`, `specs/` or `.specify/` MUST NOT trigger code gates, and MUST remain mergeable on review alone, except for a file of `specs/` that a gate reads (`specs/003-canonical-model/contracts/nfr.yaml`, the mirror the `nfr` gate validates): a change to it MUST trigger the code gates.
 - **FR-003**: Verification MUST report each package's test coverage against the floor that applies to it, and MUST make a floor breach visible on the change itself.
 - **FR-004**: A verification result MUST identify which gate failed and where, precisely enough for a contributor to act without first reproducing the failure locally.
 - **FR-005**: Verification MUST NOT be skippable, overridable or re-triggerable into a pass by the author of the change.

@@ -18,11 +18,12 @@ the one holding `simulation.log`. Already documented in `AGENTS.md` under *canar
 | unset | every canary test **skips with a reason**. The constitution requires a test needing a real tool to say so rather than fake it. |
 | set, entry not `version=dir` | the test **fails** naming the malformed entry |
 | set, version unparseable | the test **fails** naming it |
-| set, directory empty (after trimming whitespace) | the test **fails** naming the malformed entry |
+| set, entry with an empty directory | the test **fails** naming the entry |
 | set and well-formed | each pair is decoded and held to its own report |
 
 A skip can never pass for a run: the workflow counts passing tests and fails the job when the count
-is zero. That check exists today and is unchanged.
+is zero. In the `compare` job `scripts/check-canary-compare.sh count` does it; in the `run` job the
+count stays in the step itself.
 
 ## What is extended
 

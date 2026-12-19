@@ -42,12 +42,12 @@ func ParseRuns(spec string) ([]Run, error) {
 			return nil, fmt.Errorf("%s: %w", RunsEnv, err)
 		}
 
-		trimmedDir := strings.TrimSpace(dir)
-		if trimmedDir == "" {
-			return nil, fmt.Errorf("%s entry %q has an empty directory", RunsEnv, pair)
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			return nil, fmt.Errorf("%s entry %q has no directory", RunsEnv, pair)
 		}
 
-		runs = append(runs, Run{Version: v, Dir: trimmedDir})
+		runs = append(runs, Run{Version: v, Dir: dir})
 	}
 
 	return runs, nil

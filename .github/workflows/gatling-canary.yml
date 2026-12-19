@@ -143,36 +143,27 @@ jobs:
         with:
           pattern: gatling-run-*
           path: runs
-      - name: hold every fresh run to every other
+      - name: decide whether there is anything to compare
+        id: plan
         run: |
           set -euo pipefail
           echo "## Gatling canary — across versions" >> "$GITHUB_STEP_SUMMARY"
-          dirs=(runs/gatling-run-*)
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "${#dirs[@]}" -eq 1 ]; then
-            echo "- comparison skipped: a single version was requested" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          runs=""
-          for dir in "${dirs[@]}"; do
-            v=${dir#runs/gatling-run-}
-            runs="${runs:+$runs;}$v=$PWD/$dir"
-          done
-          export PARSEC_CANARY_RUNS="$runs"
-          # A dispatch naming a chosen subset is not the gate that holds the
-          # supported range to the canary — asking for one version to debug it
-          # must not red the build for the four it did not ask for.
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            export PARSEC_CANARY_PARTIAL=1
-          fi
+          bash scripts/check-canary-compare.sh plan "$GITHUB_EVENT_NAME" runs >> "$GITHUB_OUTPUT"
+      - name: hold every fresh run to every other
+        # A dispatch naming a chosen subset is not the gate that holds the supported
+        # range to the canary — asking for one version to debug it must not red the
+        # build for the four it did not ask for. The plan step leaves PARTIAL set for it,
+        # and skips the comparison when there is a single run to compare.
+        if: steps.plan.outputs.compare == 'run'
+        env:
+          PARSEC_CANARY_RUNS: ${{ steps.plan.outputs.runs }}
+          PARSEC_CANARY_PARTIAL: ${{ steps.plan.outputs.partial }}
+        run: |
+          set -euo pipefail
           if ! go test -tags=canary -race -count=1 \
             -run '^TestCanary(CrossVersion|CrossFormat|CoversSupportedRange)$' \
             -json ./gatling/text/ ./gatling/binary/ > compare.json; then
             jq -r 'select(.Action == "output") | .Output' compare.json | grep -E 'FAIL|Gatling|\.go:[0-9]+:' | tail -60
             exit 1
           fi
-          passed=$(jq -r 'select(.Action == "pass" and .Test != null) | .Test' compare.json | wc -l | tr -d ' ')
-          echo "comparison tests passed: $passed"
-          if [ "$passed" -eq 0 ]; then
-            echo "no comparison test ran"
-            exit 1
-          fi
+          bash scripts/check-canary-compare.sh count compare.json

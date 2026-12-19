@@ -56,12 +56,13 @@ jobs:
             exit 0
           fi
 
-          changed="$(git diff --name-only "$BASE" "$HEAD_SHA")"
+          changed="$(git diff --no-renames --name-only "$BASE" "$HEAD_SHA")"
           echo "changed files:"
           printf '%s\n' "$changed" | sed 's/^/  /'
 
-          result="$(printf '%s\n' "$changed" | bash scripts/check-changes.sh)"
-          echo "$result" >> "$GITHUB_OUTPUT"
+          # scripts/check-changes.sh decides: a guarded file under specs/ and anything
+          # unrecognised count as code, so a wrong guess costs a review, not a missed gate.
+          printf '%s\n' "$changed" | bash scripts/check-changes.sh >> "$GITHUB_OUTPUT"
 
   gates:
     needs: changes

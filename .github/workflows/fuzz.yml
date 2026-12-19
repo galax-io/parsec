@@ -45,7 +45,7 @@ jobs:
         # indistinguishable from a green run otherwise.
         run: |
           set -euo pipefail
-          matrix=$(bash scripts/check-fuzz-targets.sh)
+          matrix="$(bash scripts/check-fuzz-targets.sh)"
           echo "$matrix" | jq .
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 

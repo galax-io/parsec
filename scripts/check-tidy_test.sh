@@ -1,98 +1,129 @@
 #!/usr/bin/env bash
 #
-# Hermetic tests for scripts/check-tidy.sh.
+# check-tidy_test.sh — tests for scripts/check-tidy.sh.
+#
+# Hermetic: every case builds a tiny git tree in a temporary directory. A real `go mod tidy`
+# fetches modules, so the cases that need tidy to change the tree put a stub `go` first in PATH;
+# the cases that need a real tidy use a module with no dependencies. No network.
 
-set -euo pipefail
+set -uo pipefail
 
-SCRIPT="$(cd "$(dirname "$0")" && pwd)/check-tidy.sh"
-PASS=0
-FAIL=0
-
-ok() {
-  PASS=$((PASS + 1))
-  printf 'ok   - %s\n' "$1"
-}
-
-bad() {
-  FAIL=$((FAIL + 1))
-  printf 'FAIL - %s\n' "$1" >&2
-}
-
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/check-tidy.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# Stub `go` that creates an untracked go.sum on `go mod tidy`.
-make_repo() {
-  local dir="$1"
-  mkdir -p "$dir"
-  git -C "$dir" init -q
-  git -C "$dir" config user.email "test@example.com"
-  git -C "$dir" config user.name "Test"
-  printf 'module example.com/test\n\ngo 1.25\n' >"$dir/go.mod"
-  git -C "$dir" add go.mod
-  git -C "$dir" commit -q -m "init"
+export GOTOOLCHAIN=local GOFLAGS='' GOWORK=off GOPROXY=off
+
+pass=0
+fail=0
+ok() {
+  printf '  ✓ %s\n' "$1"
+  pass=$((pass + 1))
+}
+bad() {
+  printf '  ✗ %s\n     %s\n' "$1" "$2"
+  fail=$((fail + 1))
 }
 
-# Case 1: clean tree after `go mod tidy` passes.
-repo_clean="$tmp/clean"
-make_repo "$repo_clean"
-stub_clean="$tmp/bin-clean"
-mkdir -p "$stub_clean"
-cat >"$stub_clean/go" <<'EOF'
+# A stub go whose `mod tidy` does what STUB_TIDY says; any other command is the real go.
+real_go="$(command -v go)"
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/go" <<STUB
 #!/usr/bin/env bash
-exit 0
-EOF
-chmod +x "$stub_clean/go"
+if [ "\${1:-}" = mod ] && [ "\${2:-}" = tidy ]; then
+  case "\${STUB_TIDY:-}" in
+    sum) printf 'golang.org/x/crypto v0.1.0 h1:x\n' >go.sum ;;
+    mod) printf '\n// tidied\n' >>go.mod ;;
+  esac
+  exit 0
+fi
+exec "$real_go" "\$@"
+STUB
+chmod +x "$tmp/bin/go"
 
-if (cd "$repo_clean" && PATH="$stub_clean:$PATH" bash "$SCRIPT") >"$tmp/out" 2>&1; then
-  ok "clean tree passes"
+git_in() { git -C "$1" -c user.name=t -c user.email=t@example.com "${@:2}"; }
+
+# new_tree <name> <go.mod text> — a git tree holding a committed go.mod.
+new_tree() {
+  local d="$tmp/$1"
+  mkdir -p "$d"
+  printf '%s\n' "$2" >"$d/go.mod"
+  git -C "$d" init -q
+  git_in "$d" add go.mod
+  git_in "$d" commit -q -m init
+  echo "$d"
+}
+
+plain='module example.com/plain
+
+go 1.25'
+
+# run <stub mode> <args...> — runs the script, leaves its status in rc and its output in out.
+run() {
+  local mode=$1
+  shift
+  out="$(STUB_TIDY="$mode" PATH="$tmp/bin:$PATH" bash "$script" "$@" 2>&1)"
+  rc=$?
+}
+
+# ---- A1: go.mod requires a module and go.sum is not committed -----------------
+d="$(new_tree a1 'module example.com/a1
+
+go 1.25
+
+require golang.org/x/crypto v0.1.0')"
+run sum --root "$d"
+if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF '?? go.sum'; then
+  ok "A1: a go.sum that tidy creates and nobody committed fails and is named"
 else
-  bad "clean tree failed: $(cat "$tmp/out")"
+  bad "A1: a go.sum that tidy creates and nobody committed fails and is named" "rc=$rc: $out"
 fi
 
-# Case 2: untracked go.sum created by `go mod tidy` fails and names go.sum.
-repo_dirty="$tmp/dirty"
-make_repo "$repo_dirty"
-stub_dirty="$tmp/bin-dirty"
-mkdir -p "$stub_dirty"
-cat >"$stub_dirty/go" <<'EOF'
-#!/usr/bin/env bash
-if [ "${1:-}" = "mod" ] && [ "${2:-}" = "tidy" ]; then
-  printf 'example.com/dep v1.0.0 h1:abc=\n' > go.sum
-fi
-exit 0
-EOF
-chmod +x "$stub_dirty/go"
-
-if (cd "$repo_dirty" && PATH="$stub_dirty:$PATH" bash "$SCRIPT") >"$tmp/out" 2>&1; then
-  bad "untracked go.sum should fail"
-elif grep -q '?? go.sum' "$tmp/out"; then
-  ok "untracked go.sum fails and reports status"
+# ---- U1: tidy rewrites a tracked file -----------------------------------------
+d="$(new_tree u1 "$plain")"
+run mod --root "$d"
+if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF ' M go.mod'; then
+  ok "U1: a tidy that rewrites go.mod fails and prints its status line"
 else
-  bad "untracked go.sum failed without reporting '?? go.sum': $(cat "$tmp/out")"
+  bad "U1: a tidy that rewrites go.mod fails and prints its status line" "rc=$rc: $out"
 fi
 
-# Case 3: modified tracked file after `go mod tidy` fails.
-repo_mod="$tmp/mod"
-make_repo "$repo_mod"
-stub_mod="$tmp/bin-mod"
-mkdir -p "$stub_mod"
-cat >"$stub_mod/go" <<'EOF'
-#!/usr/bin/env bash
-if [ "${1:-}" = "mod" ] && [ "${2:-}" = "tidy" ]; then
-  printf '\n// touched\n' >> go.mod
-fi
-exit 0
-EOF
-chmod +x "$stub_mod/go"
+# ---- U2: a tree tidy leaves unchanged passes (real go) -------------------------
+d="$(new_tree u2 "$plain")"
+out="$(PATH="$PATH" bash "$script" --root "$d" 2>&1)"
+rc=$?
+[ "$rc" -eq 0 ] && ok "U2: a tree tidy leaves unchanged passes" ||
+  bad "U2: a tree tidy leaves unchanged passes" "rc=$rc: $out"
 
-if (cd "$repo_mod" && PATH="$stub_mod:$PATH" bash "$SCRIPT") >"$tmp/out" 2>&1; then
-  bad "modified go.mod should fail"
-elif grep -q 'go.mod' "$tmp/out"; then
-  ok "modified go.mod fails and reports status"
+# ---- U3: tidy itself fails (real go, broken go.mod) ----------------------------
+d="$(new_tree u3 'this is not a go.mod')"
+out="$(bash "$script" --root "$d" 2>&1 >/dev/null)"
+rc=$?
+if [ "$rc" -eq 1 ] && [ -n "$out" ]; then
+  ok "U3: a tidy that fails exits 1 with its reason on stderr"
 else
-  bad "modified go.mod failed without reporting go.mod: $(cat "$tmp/out")"
+  bad "U3: a tidy that fails exits 1 with its reason on stderr" "rc=$rc stderr: $out"
 fi
 
-printf 'check-tidy_test: %d passed, %d failed\n' "$PASS" "$FAIL"
-[ "$FAIL" -eq 0 ]
+# ---- U4: --root that is not a git tree -----------------------------------------
+d="$tmp/u4"
+mkdir -p "$d"
+printf '%s\n' "$plain" >"$d/go.mod"
+out="$(GIT_CEILING_DIRECTORIES="$tmp" bash "$script" --root "$d" 2>&1)"
+rc=$?
+if [ "$rc" -eq 1 ] && [ -n "$out" ]; then
+  ok "U4: a directory that is not a git tree exits 1 with an error"
+else
+  bad "U4: a directory that is not a git tree exits 1 with an error" "rc=$rc: $out"
+fi
+
+# ---- U5: an unknown argument ---------------------------------------------------
+d="$(new_tree u5 "$plain")"
+out="$(cd "$d" && bash "$script" --bogus 2>&1)"
+rc=$?
+[ "$rc" -eq 2 ] && ok "U5: an unknown argument exits 2" ||
+  bad "U5: an unknown argument exits 2" "rc=$rc: $out"
+
+printf '\ncheck-tidy_test: %d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
