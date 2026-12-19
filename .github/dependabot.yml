@@ -11,6 +11,8 @@ updates:
       go-minor-patch:
         update-types: [minor, patch]
     labels: [dependencies, go]
+    commit-message:
+      prefix: "chore(deps)"
   # Every action is pinned to a commit SHA with the release in a trailing comment
   # (scripts/check-pins.sh). Dependabot updates a SHA pin and keeps that comment in
   # step, so nothing here has to say so — but the pins are what it is maintaining,
@@ -27,3 +29,5 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     labels: [dependencies, ci]
+    commit-message:
+      prefix: "ci(deps)"
