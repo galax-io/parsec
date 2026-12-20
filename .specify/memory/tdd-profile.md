@@ -52,7 +52,7 @@ suite_seconds: 29
 
 - Tests are table-driven using the standard-library `testing` package (`model/` and `gatling/` MUST remain stdlib-only per Constitution Principle IV).
 - Race detector is always on (`go test -race -shuffle=on ./...`).
-- Golden-corpus integration tests sit behind `//go:build integration` and read real recorded artefacts under `testdata/corpus/` (`gatling/binary/helpers_test.go` provides `corpusDirs`, `openCorpus`, `repoPath`, and `format`). `PeakMemory$` benchmarks/tests run separately (`go test -tags=integration -count=1 -run 'PeakMemory$' ./...`).
+- Golden-corpus integration tests sit behind `//go:build integration` and read real recorded artefacts under `testdata/corpus/` (`gatling/binary/helpers_test.go` provides `codec` (the `gatlingtest.Codec` of that package: `codec.Dirs`, `codec.Canonical`, `codec.FoldRecords`, `codec.FoldPositions`, from `internal/gatlingtest`), `openCorpus`, `repoPath`, and `format`). `PeakMemory$` benchmarks/tests run separately (`go test -tags=integration -count=1 -run 'PeakMemory$' ./...`).
 - Mutation spot-check tests already exist in codec packages (`gatling/binary/mutation_test.go`, `gatling/text/mutation_test.go`) alongside stdlib `testing.F` fuzz targets (`gatling/binary/fuzz_test.go`).
 - Coverage floors (Constitution Principle III): `90%` for decoder packages (`model/`, `gatling/...`) and `80%` overall, enforced via `scripts/check-coverage.sh --enforce`.
 - Exemplars: `model/item_test.go` (stdlib table-driven unit tests), `gatling/binary/golden_test.go` (integration corpus byte-for-byte comparison).

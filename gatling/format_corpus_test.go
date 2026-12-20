@@ -2,11 +2,11 @@ package gatling_test
 
 import (
 	"bytes"
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 // head reads the leading bytes of a file the way a caller would, and fails the
@@ -15,21 +15,12 @@ import (
 func head(t *testing.T, path string) []byte {
 	t.Helper()
 
-	f, err := os.Open(path) //nolint:gosec // a path this test spells out itself
+	opening, err := gatlingtest.Opening(path)
 	if err != nil {
-		t.Fatalf("opening %s: %v", path, err)
+		t.Fatal(err)
 	}
 
-	defer f.Close() //nolint:errcheck // read-only
-
-	buf := make([]byte, gatling.DetectSize)
-
-	n, err := f.Read(buf)
-	if n == 0 && err != nil {
-		t.Fatalf("reading %s: %v", path, err)
-	}
-
-	return buf[:n]
+	return opening
 }
 
 // binaryFrom is the first Gatling release that writes a binary simulation.log.
@@ -86,9 +77,9 @@ func TestDetectCorpus(t *testing.T) {
 			opening := head(t, log)
 			assertOpensAs(t, log, opening, want)
 
-			got, err := gatling.Detect(opening)
+			got, err := gatlingtest.FormatOf(log)
 			if err != nil || got != want {
-				t.Fatalf("Detect(%q) = %v, %v; want %v, <nil>", opening, got, err, want)
+				t.Fatalf("FormatOf(%s) = %v, %v; want %v, <nil>", log, got, err, want)
 			}
 		})
 	}

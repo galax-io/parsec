@@ -11,6 +11,7 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/text"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 // canaryRun is one run a fresh Gatling produced moments ago: the version that
@@ -32,7 +33,7 @@ func canaryRuns(t *testing.T) []canaryRun {
 	var mine []canaryRun
 
 	for _, run := range runs {
-		format, err := detectFormat(filepath.Join(run.dir, "simulation.log"))
+		format, err := gatlingtest.FormatOf(filepath.Join(run.dir, "simulation.log"))
 		if err != nil {
 			t.Fatalf("Gatling %s left no readable log: %v", run.version, err)
 		}
@@ -142,29 +143,25 @@ func TestCanary(t *testing.T) {
 				summarize(t, "Gatling %s decoded unverified: %s — record a corpus entry and widen SupportedVersions", run.version, w)
 			}
 
-			ta := decodeTally(t, log)
-			dur := ta.durationSec()
+			ta := codec.FoldRecords(t, run.dir)
+			dur := ta.Seconds()
 
-			var global reportStats
-			loadJSON(t, filepath.Join(run.dir, "js", "global_stats.json"), &global)
-			checkCounts(t, "global_stats.json", ta.global, global.NumberOfRequests)
-			checkRates(t, "global_stats.json", ta.global, dur, global.MeanNumberOfRequestsPerSecond)
+			// Only js/global_stats.json and js/stats.json: the other files of the run
+			// directory (index.html) do not take part. A missing one fails here.
+			global, stats, err := readReports(filepath.Join(run.dir, "js"))
+			if err != nil {
+				t.Fatalf("Gatling %s: %v", run.version, err)
+			}
 
-			var root reportNode
-			loadJSON(t, filepath.Join(run.dir, "js", "stats.json"), &root)
-			checkCounts(t, "stats.json root", ta.global, root.Stats.NumberOfRequests)
-			checkRates(t, "stats.json root", ta.global, dur, root.Stats.MeanNumberOfRequestsPerSecond)
+			checkReport(t, global, ta, dur)
 
-			seen := 0
-			walk(t, root, nil, ta, dur, &seen)
-
-			if want := len(ta.requests) + len(ta.groups); seen != want {
-				t.Errorf("stats.json describes %d requests and groups, the log has %d", seen, want)
+			if rows, want := checkReport(t, stats, ta, dur), len(ta.Requests)+len(ta.Groups); rows != want {
+				t.Errorf("stats.json describes %d requests and groups, the log has %d", rows, want)
 			}
 
 			summarize(t, "Gatling %s: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors, span %.0fs — matched its own report",
-				run.version, ta.global.total, ta.global.ok, ta.global.ko, len(ta.groups),
-				ta.users[gatling.EventStart], ta.users[gatling.EventEnd], ta.errors, dur)
+				run.version, ta.Global.Total, ta.Global.OK, ta.Global.KO, len(ta.Groups),
+				ta.Users[gatling.EventStart], ta.Users[gatling.EventEnd], ta.Errors, dur)
 		})
 	}
 }

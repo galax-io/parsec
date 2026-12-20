@@ -39,7 +39,7 @@ func (c *chunked) Read(p []byte) (int, error) {
 func TestChunkedReadsMatchWholeFile(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -86,7 +86,7 @@ func TestChunkedReadsMatchWholeFile(t *testing.T) {
 func TestATruncatedLogFailsAtTheSameOffsetHoweverItArrives(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join(corpusDirs(t)[0], "simulation.log"))
+	raw, err := os.ReadFile(filepath.Join(codec.Dirs(t)[0], "simulation.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func drain(t *testing.T, r io.Reader) outcome {
 func TestAFailedReadStaysFailed(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join(corpusDirs(t)[0], "simulation.log"))
+	raw, err := os.ReadFile(filepath.Join(codec.Dirs(t)[0], "simulation.log"))
 	if err != nil {
 		t.Fatal(err)
 	}

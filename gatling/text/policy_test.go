@@ -10,27 +10,8 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/text"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
-
-// detectFormat reads just enough of a corpus log to say which Gatling format
-// wrote it.
-func detectFormat(path string) (gatling.Format, error) {
-	f, err := os.Open(path) //nolint:gosec // a corpus path this test spells out itself
-	if err != nil {
-		return gatling.FormatUnknown, err
-	}
-
-	defer f.Close() //nolint:errcheck // read-only
-
-	buf := make([]byte, gatling.DetectSize)
-
-	n, err := f.Read(buf)
-	if n == 0 && err != nil {
-		return gatling.FormatUnknown, err
-	}
-
-	return gatling.Detect(buf[:n])
-}
 
 // Principle II binds the gate to the evidence: "a codec's supported range MUST
 // equal the range covered by its golden corpus". This is that rule as a test,
@@ -68,9 +49,9 @@ func TestSupportedRangeEqualsTheCorpus(t *testing.T) {
 		// is the text one — asked of the recording itself rather than assumed
 		// from the version, so that a mis-recorded entry fails here loudly
 		// instead of silently widening or narrowing the range.
-		format, err := detectFormat(log)
+		format, err := gatlingtest.FormatOf(log)
 		if err != nil {
-			t.Fatalf("detecting the format of %s: %v", log, err)
+			t.Fatal(err)
 		}
 
 		if format != gatling.FormatText {

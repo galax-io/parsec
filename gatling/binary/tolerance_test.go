@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/internal/corpus"
 )
 
 // The counts folded from the decoded records must equal what that run's own
@@ -18,24 +19,24 @@ import (
 func TestDecodedCountsMatchWhatTheRunReported(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
-			var got counts
+			var got corpus.Triple
 
 			for _, rec := range records(t, openCorpus(t, dir)) {
 				if rec.Kind != gatling.KindRequest {
 					continue
 				}
 
-				got.total++
+				got.Total++
 
 				switch rec.Status {
 				case gatling.StatusOK:
-					got.ok++
+					got.OK++
 				case gatling.StatusKO:
-					got.ko++
+					got.KO++
 				case gatling.StatusUnknown:
 					t.Fatalf("a request decoded with no outcome: the format writes a boolean, "+
 						"so there is no third state to reach — %+v", rec)
@@ -50,7 +51,7 @@ func TestDecodedCountsMatchWhatTheRunReported(t *testing.T) {
 			for source, want := range accounts {
 				if got != want {
 					t.Errorf("decoded %d requests (%d ok, %d ko); %s says %d (%d ok, %d ko)",
-						got.total, got.ok, got.ko, source, want.total, want.ok, want.ko)
+						got.Total, got.OK, got.KO, source, want.Total, want.OK, want.KO)
 				}
 			}
 		})
@@ -64,7 +65,7 @@ func TestDecodedCountsMatchWhatTheRunReported(t *testing.T) {
 func TestCountsGatlingDoesNotReportArePinnedHere(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 

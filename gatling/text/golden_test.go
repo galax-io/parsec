@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 var update = flag.Bool("update", false, "rewrite records.golden from the decoder's output")
@@ -15,7 +17,7 @@ var update = flag.Bool("update", false, "rewrite records.golden from the decoder
 func TestGolden(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -25,7 +27,7 @@ func TestGolden(t *testing.T) {
 			}
 			defer func() { _ = f.Close() }()
 
-			got, err := canonical(f)
+			got, err := codec.Canonical(f)
 			if err != nil {
 				t.Fatalf("decode: %v", err)
 			}
@@ -47,7 +49,7 @@ func TestGolden(t *testing.T) {
 			}
 
 			if !bytes.Equal(got, want) {
-				t.Fatalf("decoded stream differs from %s:\n%s", golden, firstDiff(got, want))
+				t.Fatalf("decoded stream differs from %s:\n%s", golden, gatlingtest.FirstDiff(got, want))
 			}
 		})
 	}

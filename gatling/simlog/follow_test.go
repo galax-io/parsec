@@ -13,6 +13,7 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/simlog"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 // tail is the source a sidecar following a live run hands the reader: bytes
@@ -326,12 +327,12 @@ func textCorpusLog(t *testing.T) string {
 	t.Helper()
 
 	for _, log := range corpusLogs(t) {
-		raw, err := os.ReadFile(log) //nolint:gosec // a corpus path from the test's own glob
-		if err != nil {
+		if _, err := os.ReadFile(log); err != nil { //nolint:gosec // a corpus path from the test's own glob
 			t.Fatal(err)
 		}
 
-		if format, err := gatling.Detect(raw); err == nil && format == gatling.FormatText {
+		// A log no format claims, or an empty one, is no candidate.
+		if format, err := gatlingtest.FormatOf(log); err == nil && format == gatling.FormatText {
 			return log
 		}
 	}

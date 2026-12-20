@@ -105,7 +105,7 @@ func sameMultiset(a, b []time.Duration) bool {
 func TestCorpusSuccessSelectionIsUnchangedByFailures(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -171,7 +171,7 @@ func TestCorpusSuccessSelectionIsUnchangedByFailures(t *testing.T) {
 func TestCorpusFailurePresenceMatchesTheOutcome(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 

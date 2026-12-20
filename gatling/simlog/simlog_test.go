@@ -13,6 +13,7 @@ import (
 	"github.com/galax-io/parsec/gatling/binary"
 	"github.com/galax-io/parsec/gatling/simlog"
 	"github.com/galax-io/parsec/gatling/text"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -131,18 +132,9 @@ func runCodecFor(t *testing.T, log string) (simlog.RunReader, error) {
 func formatOf(t *testing.T, log string) gatling.Format {
 	t.Helper()
 
-	f := open(t, log)
-
-	buf := make([]byte, gatling.DetectSize)
-
-	n, err := f.Read(buf)
-	if n == 0 && err != nil {
-		t.Fatalf("reading %s: %v", log, err)
-	}
-
-	got, err := gatling.Detect(buf[:n])
+	got, err := gatlingtest.FormatOf(log)
 	if err != nil {
-		t.Fatalf("detecting %s: %v", log, err)
+		t.Fatal(err)
 	}
 
 	return got

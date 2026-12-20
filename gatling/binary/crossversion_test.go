@@ -30,7 +30,7 @@ import (
 func TestVersionsAgreeOnTheShapeOfTheRun(t *testing.T) {
 	t.Parallel()
 
-	dirs := corpusDirs(t)
+	dirs := codec.Dirs(t)
 	if len(dirs) < 2 {
 		t.Skip("one recording cannot be compared with another")
 	}

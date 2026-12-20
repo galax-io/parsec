@@ -89,7 +89,7 @@ func TestSetFieldsAccountsForEveryKnownField(t *testing.T) {
 func TestAbsentFieldsAreNeverFilledIn(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 

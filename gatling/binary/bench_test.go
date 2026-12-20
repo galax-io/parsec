@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/binary"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -32,7 +34,8 @@ func largest(b *testing.B) []byte {
 			b.Fatal(err)
 		}
 
-		if len(raw) > 0 && raw[0] == 0x00 && len(raw) > len(biggest) {
+		// A log no format claims, or an empty one, is no candidate.
+		if format, err := gatlingtest.FormatOf(log); err == nil && format == gatling.FormatBinary && len(raw) > len(biggest) {
 			biggest = raw
 		}
 	}
