@@ -148,15 +148,8 @@ func TestCanary(t *testing.T) {
 
 			// Only js/global_stats.json and js/stats.json: the other files of the run
 			// directory (index.html) do not take part. A missing one fails here.
-			global, stats, err := readReports(filepath.Join(run.dir, "js"))
-			if err != nil {
+			if err := checkRun(t, filepath.Join(run.dir, "js"), ta, dur); err != nil {
 				t.Fatalf("Gatling %s: %v", run.version, err)
-			}
-
-			checkReport(t, global, ta, dur)
-
-			if rows, want := checkReport(t, stats, ta, dur), len(ta.Requests)+len(ta.Groups); rows != want {
-				t.Errorf("stats.json describes %d requests and groups, the log has %d", rows, want)
 			}
 
 			summarize(t, "Gatling %s: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors, span %.0fs — matched its own report",

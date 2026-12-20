@@ -168,6 +168,23 @@ func TestCanonicalOfAStreamWithNoRecordIsItsHeaderLinesAndNoError(t *testing.T) 
 	}
 }
 
+func TestCanonicalOfAStreamWithNoRecordKeepsItsWarning(t *testing.T) {
+	t.Parallel()
+
+	warn := gatling.Warning{
+		Version: gatling.Version{Major: 4},
+		Min:     gatling.Version{Major: 3, Minor: 11, Patch: 5},
+		Max:     gatling.Version{Major: 3, Minor: 15, Patch: 1},
+	}
+	r := &fakeRecords{header: testHeader, assertions: []string{"a"}, warnings: []gatling.Warning{warn}}
+
+	want := []string{headerLine, `ASSERTION payload="a"`, "WARNING " + warn.String()}
+
+	if got := canonicalLines(t, codecOf(r, ByPosition)); !slices.Equal(got, want) {
+		t.Errorf("Canonical lines:\n got  %q\n want %q", got, want)
+	}
+}
+
 func TestCanonicalReturnsTheErrorOfNewReaderAsItIsAndDoesNotUseTheReader(t *testing.T) {
 	t.Parallel()
 

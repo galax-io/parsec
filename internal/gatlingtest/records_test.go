@@ -143,6 +143,34 @@ func TestAUserStartMovesBothBoundsAndAUserEndOnlyTheEnd(t *testing.T) {
 	}
 }
 
+func TestAUserStartAloneRaisesTheEndWhenItIsLaterThanEveryOperation(t *testing.T) {
+	t.Parallel()
+
+	// The START is the only candidate for the right bound, and the only one
+	// that is not an operation's own end: 100 is past the request's 20.
+	ta := foldOf(t,
+		request(nil, "a", gatling.StatusOK, 10, 20),
+		user(gatling.EventStart, 100),
+	)
+
+	if ta.Start != 10 || ta.End != 100 {
+		t.Errorf("span = %d..%d, want 10..100: a user START raises End", ta.Start, ta.End)
+	}
+}
+
+func TestAUserStartAloneLowersTheStartWhenItIsEarlierThanEveryOperation(t *testing.T) {
+	t.Parallel()
+
+	ta := foldOf(t,
+		request(nil, "a", gatling.StatusOK, 200, 300),
+		user(gatling.EventStart, 100),
+	)
+
+	if ta.Start != 100 || ta.End != 300 {
+		t.Errorf("span = %d..%d, want 100..300: a user START lowers Start", ta.Start, ta.End)
+	}
+}
+
 func TestAnAbsentTimestampMovesNoBound(t *testing.T) {
 	t.Parallel()
 

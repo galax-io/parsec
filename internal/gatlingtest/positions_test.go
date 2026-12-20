@@ -194,6 +194,36 @@ func TestPositionsSecondsIsAnErrorWithoutAStartOrAnEnd(t *testing.T) {
 	}
 }
 
+func TestPositionsSecondsOfAnEndWithoutAStartIsAnErrorNamingTheStart(t *testing.T) {
+	t.Parallel()
+
+	// A user END gives the fold an end and no start: only the missing start can
+	// make this an error.
+	p := positionsOf(t, userItem(model.UserEnd, epoch))
+
+	if _, ok := p.Bounds.End(); !ok {
+		t.Fatal("the fixture has no end; it must have one and no start")
+	}
+
+	if _, ok := p.Bounds.Start(); ok {
+		t.Fatal("the fixture has a start; it must have none")
+	}
+
+	_, err := p.Seconds()
+	if err == nil || !strings.Contains(err.Error(), "no start") {
+		t.Errorf("Seconds = %v, want an error naming the missing start", err)
+	}
+}
+
+func TestPositionsSecondsOfNothingFoldedIsAnErrorNamingTheStart(t *testing.T) {
+	t.Parallel()
+
+	_, err := Positions{}.Seconds()
+	if err == nil || !strings.Contains(err.Error(), "no start") {
+		t.Errorf("Seconds = %v, want an error naming the missing start", err)
+	}
+}
+
 func TestAPositionFoldEndsWithTheErrorOfNewRunReaderAndDoesNotUseTheReader(t *testing.T) {
 	t.Parallel()
 

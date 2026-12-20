@@ -343,6 +343,10 @@ func TestRecordingsFailsOnAnEntryItCannotRead(t *testing.T) {
 				if !strings.Contains(err.Error(), bad) {
 					t.Errorf("error %q does not name %s", err, bad)
 				}
+
+				if len(dirs) != 0 {
+					t.Errorf("Recordings = %v with the error, want no directory: the entries before the bad one are not a result", names(dirs))
+				}
 			})
 		}
 	}
@@ -389,15 +393,19 @@ func TestCodecDirsIsRecordingsOfItsCorpusAndFormat(t *testing.T) {
 	t.Parallel()
 
 	corpus := fixtureCorpus(t)
-	c := Codec{Corpus: corpus, Format: gatling.FormatBinary}
 
-	want, err := Recordings(corpus, gatling.FormatBinary)
-	if err != nil {
-		t.Fatalf("Recordings: %v", err)
-	}
+	for _, tc := range []struct {
+		f    gatling.Format
+		want string
+	}{
+		{gatling.FormatBinary, filepath.Join(corpus, "a-binary")},
+		{gatling.FormatText, filepath.Join(corpus, "b-text")},
+	} {
+		c := Codec{Corpus: corpus, Format: tc.f}
 
-	if got := c.Dirs(t); !slices.Equal(got, want) {
-		t.Errorf("Dirs = %v, want %v", got, want)
+		if got := c.Dirs(t); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("Dirs of %v = %v, want [%s]", tc.f, got, tc.want)
+		}
 	}
 }
 
@@ -425,6 +433,10 @@ func TestRecordingsFailsOnALogItCanReadButNotRecognize(t *testing.T) {
 
 				if !strings.Contains(err.Error(), bad) {
 					t.Errorf("error %q does not name %s", err, bad)
+				}
+
+				if len(dirs) != 0 {
+					t.Errorf("Recordings = %v with the error, want no directory: the entries before the bad one are not a result", names(dirs))
 				}
 			})
 		}

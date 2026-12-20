@@ -51,13 +51,15 @@ var codec = gatlingtest.Codec{
 // global_stats.json and stats.json. Each is read by its own reader, not by
 // corpus.Accounts, because Accounts skips a file that is absent without an
 // error: here an absent file is a failure, for a text recording always has both.
+// A stats.json of a run with no request and no group holds its total alone, and
+// is read: the log it is held to says whether that is the run.
 func readReports(dir string) (global, stats corpus.Report, err error) {
 	global, err = corpus.FromGlobalStatsJSON(filepath.Join(dir, "global_stats.json"))
 	if err != nil {
 		return corpus.Report{}, corpus.Report{}, err
 	}
 
-	stats, err = corpus.FromStatsJSON(filepath.Join(dir, "stats.json"))
+	stats, err = corpus.FromStatsJSONAllowingTotalOnly(filepath.Join(dir, "stats.json"))
 	if err != nil {
 		return corpus.Report{}, corpus.Report{}, err
 	}
@@ -80,8 +82,8 @@ func sameAtPrecision(ours float64, theirs string) bool {
 // checkRates holds the mean requests per second of a row to the report's, at the
 // precision the report printed. The span is not given any tolerance: the figures
 // of a text report are the span's own, rounded up to whole seconds.
-func checkRates(t *testing.T, what string, got corpus.Triple, dur float64, rate corpus.Rates) {
-	t.Helper()
+func checkRates(tb testing.TB, what string, got corpus.Triple, dur float64, rate corpus.Rates) {
+	tb.Helper()
 
 	for _, r := range []struct {
 		name   string
@@ -93,7 +95,7 @@ func checkRates(t *testing.T, what string, got corpus.Triple, dur float64, rate 
 		{"ko", got.KO, rate.KO.String()},
 	} {
 		if ours := float64(r.count) / dur; !sameAtPrecision(ours, r.theirs) {
-			t.Errorf("%s: mean %s requests/sec = %v, report says %s", what, r.name, ours, r.theirs)
+			tb.Errorf("%s: mean %s requests/sec = %v, report says %s", what, r.name, ours, r.theirs)
 		}
 	}
 }
@@ -103,8 +105,8 @@ func checkRates(t *testing.T, what string, got corpus.Triple, dur float64, rate 
 // request and group rows it found in the fold, so the caller can say whether the
 // report describes all of them. A row of the report that the log does not have
 // is an error.
-func checkReport(t *testing.T, rep corpus.Report, ta gatlingtest.Tally, dur float64) (rows int) {
-	t.Helper()
+func checkReport(tb testing.TB, rep corpus.Report, ta gatlingtest.Tally, dur float64) (rows int) {
+	tb.Helper()
 
 	source := filepath.Base(rep.Source)
 
@@ -129,7 +131,7 @@ func checkReport(t *testing.T, rep corpus.Report, ta gatlingtest.Tally, dur floa
 		}
 
 		if !ok {
-			t.Errorf("%s is in the report but not in the decoded log", what)
+			tb.Errorf("%s is in the report but not in the decoded log", what)
 
 			continue
 		}
@@ -141,10 +143,10 @@ func checkReport(t *testing.T, rep corpus.Report, ta gatlingtest.Tally, dur floa
 		what = source + " " + what
 
 		if got != node.Requests {
-			t.Errorf("%s: counts = %+v, report says %+v", what, got, node.Requests)
+			tb.Errorf("%s: counts = %+v, report says %+v", what, got, node.Requests)
 		}
 
-		checkRates(t, what, got, dur, node.Rate)
+		checkRates(tb, what, got, dur, node.Rate)
 	}
 
 	return rows
@@ -191,4 +193,26 @@ func maskedSorted(t *testing.T, dir string) []string {
 	slices.Sort(lines)
 
 	return lines
+}
+
+// checkRun reads the two report files in dir and holds both to the fold ta of
+// the decoded log: every row of each, the root of each included, and, for
+// stats.json, that it describes as many requests and groups as the log has. A
+// report that cannot be read is the returned error; a disagreement is reported
+// through t.
+func checkRun(tb testing.TB, dir string, ta gatlingtest.Tally, dur float64) error {
+	tb.Helper()
+
+	global, stats, err := readReports(dir)
+	if err != nil {
+		return err
+	}
+
+	checkReport(tb, global, ta, dur)
+
+	if rows, want := checkReport(tb, stats, ta, dur), len(ta.Requests)+len(ta.Groups); rows != want {
+		tb.Errorf("stats.json describes %d requests and groups, the log has %d", rows, want)
+	}
+
+	return nil
 }

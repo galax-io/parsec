@@ -167,9 +167,17 @@ func TestModelMatchesTheWireRecords(t *testing.T) {
 				t.Errorf("run errors: model %d, wire %d", mdl.Errors, wire.Errors)
 			}
 
-			t.Logf("%s through the model: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors",
+			if wire.Start != mdl.Start {
+				t.Errorf("run start: model %d, wire %d", mdl.Start, wire.Start)
+			}
+
+			if wire.End != mdl.End {
+				t.Errorf("run end: model %d, wire %d", mdl.End, wire.End)
+			}
+
+			t.Logf("%s through the model: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors, span %d..%d ms",
 				filepath.Base(dir), mdl.Global.Total, mdl.Global.OK, mdl.Global.KO, len(mdl.Groups),
-				mdl.Users[gatling.EventStart], mdl.Users[gatling.EventEnd], mdl.Errors)
+				mdl.Users[gatling.EventStart], mdl.Users[gatling.EventEnd], mdl.Errors, mdl.Start, mdl.End)
 		})
 	}
 }

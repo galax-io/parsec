@@ -2,6 +2,7 @@ package gatlingtest
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,12 +78,12 @@ func TestCompareNamesEachKindOfDiscrepancy(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		mutate func(ta *Tally, p *Positions)
-		want   []string // substrings the lines must carry
+		want   []string // substrings one single line must carry: the field or position and both values
 	}{
 		{
 			"different Global totals",
 			func(_ *Tally, p *Positions) { p.Global = corpus.Triple{Total: 9, OK: 9} },
-			[]string{"Global"},
+			[]string{"Global", "{Total:9 OK:9 KO:0}", "{Total:1 OK:1 KO:0}"},
 		},
 		{
 			"a different number of request rows",
@@ -105,7 +106,7 @@ func TestCompareNamesEachKindOfDiscrepancy(t *testing.T) {
 		{
 			"a request row whose counts differ",
 			func(_ *Tally, p *Positions) { p.Requests[reqPos] = corpus.Triple{Total: 2, OK: 2} },
-			[]string{reqPos.String(), "{Total:2 OK:2 KO:0}"},
+			[]string{reqPos.String(), "{Total:2 OK:2 KO:0}", "{Total:1 OK:1 KO:0}"},
 		},
 		{
 			"a group position the records have no row for",
@@ -118,17 +119,17 @@ func TestCompareNamesEachKindOfDiscrepancy(t *testing.T) {
 		{
 			"a group row whose counts differ",
 			func(_ *Tally, p *Positions) { p.Groups[grpPos] = corpus.Triple{Total: 3, KO: 3} },
-			[]string{grpPos.String(), "{Total:3 OK:0 KO:3}"},
+			[]string{grpPos.String(), "{Total:3 OK:0 KO:3}", "{Total:1 OK:0 KO:1}"},
 		},
 		{
 			"a different start",
 			func(ta *Tally, _ *Positions) { ta.Start += 5 },
-			[]string{"start"},
+			[]string{"start", "positions 1700000000000", "records 1700000000005"},
 		},
 		{
 			"a different end",
 			func(ta *Tally, _ *Positions) { ta.End += 7 },
-			[]string{"end"},
+			[]string{"end", "positions 1700000004000", "records 1700000004007"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -142,11 +143,8 @@ func TestCompareNamesEachKindOfDiscrepancy(t *testing.T) {
 				t.Fatalf("Compare = %q, want a line with each of %q", got, tc.want)
 			}
 
-			joined := strings.Join(got, "\n")
-			for _, w := range tc.want {
-				if !strings.Contains(joined, w) {
-					t.Errorf("Compare = %q, want a line with %q", got, w)
-				}
+			if !oneLineCarries(got, tc.want) {
+				t.Errorf("Compare = %q, want one line with each of %q", got, tc.want)
 			}
 		})
 	}
@@ -183,4 +181,17 @@ func TestCompareComparesBoundsInMilliseconds(t *testing.T) {
 	if got := Compare(ta, p); len(got) != 0 {
 		t.Errorf("Compare = %q, want the same millisecond to agree", got)
 	}
+}
+
+// oneLineCarries reports whether a single line holds every one of the parts: a
+// diagnostic that names the field in one line and a value in another is no
+// diagnostic of the discrepancy.
+func oneLineCarries(lines, parts []string) bool {
+	for _, line := range lines {
+		if !slices.ContainsFunc(parts, func(p string) bool { return !strings.Contains(line, p) }) {
+			return true
+		}
+	}
+
+	return false
 }

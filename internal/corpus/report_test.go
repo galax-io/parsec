@@ -583,3 +583,48 @@ func TestAHalfReadTreeFailsRatherThanBeingSkipped(t *testing.T) {
 		t.Fatal("Accounts dropped a stats.json it did not understand instead of failing")
 	}
 }
+
+// A caller that knows its run may have sent no request can read the total of a
+// stats.json that holds nothing beneath it. FromStatsJSON stays strict, as the
+// test above holds it.
+func TestAStatsJSONOfATotalAloneIsReadWhenTheCallerAllowsIt(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	body := `{"type":"GROUP","name":"All Requests","pathFormatted":"ROOT",` +
+		`"stats":{"numberOfRequests":{"total":0,"ok":0,"ko":0},` +
+		`"meanNumberOfRequestsPerSecond":{"total":0.0,"ok":0.0,"ko":0.0}}}`
+	if err := os.WriteFile(filepath.Join(dir, "stats.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := corpus.FromStatsJSONAllowingTotalOnly(filepath.Join(dir, "stats.json"))
+	if err != nil {
+		t.Fatalf("FromStatsJSONAllowingTotalOnly: %v", err)
+	}
+
+	if len(rep.Nodes) != 1 || rep.Nodes[0].Kind != corpus.KindRoot {
+		t.Errorf("rows = %+v, want the run total alone", rep.Nodes)
+	}
+
+	if _, err := corpus.FromStatsJSON(filepath.Join(dir, "stats.json")); err == nil {
+		t.Error("FromStatsJSON accepted a total alone: it must stay strict")
+	}
+}
+
+func TestStatsJSONAllowingATotalAloneStillFailsOnAFileItDoesNotUnderstand(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "stats.json")
+
+	if err := os.WriteFile(path, []byte(`{"type":"GROUP","name":"All Requests"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := corpus.FromStatsJSONAllowingTotalOnly(path)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("FromStatsJSONAllowingTotalOnly of a file with no figures = %v, want an error naming %s", err, path)
+	}
+}
