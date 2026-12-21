@@ -109,6 +109,7 @@ func checkReport(tb testing.TB, rep corpus.Report, ta gatlingtest.Tally, dur flo
 	tb.Helper()
 
 	source := filepath.Base(rep.Source)
+	paths := rep.Paths()
 
 	for _, node := range rep.Nodes {
 		var (
@@ -121,11 +122,11 @@ func checkReport(tb testing.TB, rep corpus.Report, ta gatlingtest.Tally, dur flo
 		case corpus.KindRoot:
 			got, ok, what = ta.Global, true, "root"
 		case corpus.KindGroup:
-			k := gatlingtest.Key{Path: strings.Join(append(rep.Path(node), node.Name), ",")}
+			k := gatlingtest.Key{Path: strings.Join(append(paths[node.ID], node.Name), ",")}
 			got, ok = ta.Groups[k]
 			what = "group " + strconv.Quote(k.Path)
 		case corpus.KindRequest:
-			k := gatlingtest.Key{Path: strings.Join(rep.Path(node), ","), Name: node.Name}
+			k := gatlingtest.Key{Path: strings.Join(paths[node.ID], ","), Name: node.Name}
 			got, ok = ta.Requests[k]
 			what = "request " + strconv.Quote(node.Name) + " under " + strconv.Quote(k.Path)
 		}

@@ -327,12 +327,15 @@ func textCorpusLog(t *testing.T) string {
 	t.Helper()
 
 	for _, log := range corpusLogs(t) {
-		if _, err := os.ReadFile(log); err != nil { //nolint:gosec // a corpus path from the test's own glob
+		format, err := gatlingtest.FormatOf(log)
+
+		// A log no format claims, or an empty one, is no candidate.
+		var refused *gatling.FormatError
+		if err != nil && !errors.As(err, &refused) && !errors.Is(err, io.EOF) {
 			t.Fatal(err)
 		}
 
-		// A log no format claims, or an empty one, is no candidate.
-		if format, err := gatlingtest.FormatOf(log); err == nil && format == gatling.FormatText {
+		if err == nil && format == gatling.FormatText {
 			return log
 		}
 	}

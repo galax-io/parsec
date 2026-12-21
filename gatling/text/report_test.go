@@ -35,8 +35,7 @@ func TestReport(t *testing.T) {
 }
 
 // A printed double is "the same" as ours when ours, written with as many decimals
-// as the report wrote it with, spells the same figure. These pass string
-// constants, which fit a json.Number parameter and a string one alike.
+// as the report wrote it with, spells the same figure.
 func TestSameAtPrecisionMatchesAtThePrintedDecimals(t *testing.T) {
 	t.Parallel()
 

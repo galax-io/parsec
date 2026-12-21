@@ -10,9 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/binary"
-	"github.com/galax-io/parsec/internal/gatlingtest"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -21,27 +19,19 @@ import (
 func largest(b *testing.B) []byte {
 	b.Helper()
 
-	logs, err := filepath.Glob(filepath.Join("..", "..", "testdata", "corpus", "gatling", "*", "simulation.log"))
-	if err != nil {
-		b.Fatal(err)
-	}
-
 	var biggest []byte
 
-	for _, log := range logs {
-		raw, err := os.ReadFile(log) //nolint:gosec // a corpus path from the benchmark's own glob
+	// A log no format claims fails the benchmark: passing over it would measure a
+	// smaller recording than the baseline was taken on.
+	for _, dir := range codec.Dirs(b) {
+		raw, err := os.ReadFile(filepath.Join(dir, "simulation.log")) //nolint:gosec // a corpus path from the codec's own list
 		if err != nil {
 			b.Fatal(err)
 		}
 
-		// A log no format claims, or an empty one, is no candidate.
-		if format, err := gatlingtest.FormatOf(log); err == nil && format == gatling.FormatBinary && len(raw) > len(biggest) {
+		if len(raw) > len(biggest) {
 			biggest = raw
 		}
-	}
-
-	if biggest == nil {
-		b.Fatal("no binary recording found")
 	}
 
 	return biggest

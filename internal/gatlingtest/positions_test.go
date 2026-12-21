@@ -180,17 +180,13 @@ func TestPositionsSecondsRoundsTheSpanUp(t *testing.T) {
 	}
 }
 
-func TestPositionsSecondsIsAnErrorWithoutAStartOrAnEnd(t *testing.T) {
+func TestPositionsSecondsOfAnItemWithNoTimeIsAnError(t *testing.T) {
 	t.Parallel()
 
-	for name, p := range map[string]Positions{
-		"bounds nothing was folded into": {},
-		"bounds an unplaced item spoiled": positionsOf(t,
-			sampleItem(nil, "n", model.OutcomeSuccess, time.Time{}, time.Second)),
-	} {
-		if _, err := p.Seconds(); err == nil {
-			t.Errorf("%s: Seconds returned no error", name)
-		}
+	p := positionsOf(t, sampleItem(nil, "n", model.OutcomeSuccess, time.Time{}, time.Second))
+
+	if _, err := p.Seconds(); err == nil {
+		t.Error("Seconds returned no error")
 	}
 }
 

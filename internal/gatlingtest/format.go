@@ -1,6 +1,7 @@
 package gatlingtest
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -25,7 +26,7 @@ func Opening(path string) ([]byte, error) {
 	buf := make([]byte, gatling.DetectSize)
 
 	n, err := io.ReadFull(f, buf)
-	if n == 0 && err != nil {
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return nil, fmt.Errorf("reading %s: %w", path, err)
 	}
 
