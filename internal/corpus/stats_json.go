@@ -43,6 +43,25 @@ type statsNode struct {
 // 3.12.x and under js/ from 3.13.0. From 3.14.0 Gatling writes no such file and
 // [FromReportHTML] is the reader for that line.
 func FromStatsJSON(path string) (Report, error) {
+	rep, err := FromStatsJSONAllowingTotalOnly(path)
+	if err != nil {
+		return Report{}, err
+	}
+
+	if err := rep.requireTree(); err != nil {
+		return Report{}, err
+	}
+
+	return rep, nil
+}
+
+// FromStatsJSONAllowingTotalOnly reads a stats.json as [FromStatsJSON] does,
+// except that a file stating the run total and nothing beneath it is accepted.
+// A run whose users started and ended and which sent no request writes exactly
+// that, so a caller that checks such a run against its log reads it here. A
+// caller that expects a tree reads through [FromStatsJSON], which treats a total
+// alone as a file it did not understand.
+func FromStatsJSONAllowingTotalOnly(path string) (Report, error) {
 	var doc statsNode
 	if err := decodeJSON(path, &doc); err != nil {
 		return Report{}, err
@@ -59,10 +78,6 @@ func FromStatsJSON(path string) (Report, error) {
 	}
 
 	if err := rep.validate(); err != nil {
-		return Report{}, err
-	}
-
-	if err := rep.requireTree(); err != nil {
 		return Report{}, err
 	}
 

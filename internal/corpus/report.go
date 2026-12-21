@@ -142,15 +142,39 @@ func (r Report) Root() (Node, bool) {
 //
 // It returns nil when the node is not part of this report.
 func (r Report) Path(n Node) []string {
-	byID := make(map[string]Node, len(r.Nodes))
-	for _, m := range r.Nodes {
-		byID[m.ID] = m
-	}
+	byID := r.byID()
 
 	if _, ok := byID[n.ID]; !ok {
 		return nil
 	}
 
+	return ancestors(byID, n)
+}
+
+// Paths returns what [Report.Path] returns for every row, by the row's ID. A
+// caller that needs the path of each row reads them here: Path indexes the whole
+// report anew on every call.
+func (r Report) Paths() map[string][]string {
+	byID := r.byID()
+	paths := make(map[string][]string, len(byID))
+
+	for id, n := range byID {
+		paths[id] = ancestors(byID, n)
+	}
+
+	return paths
+}
+
+func (r Report) byID() map[string]Node {
+	byID := make(map[string]Node, len(r.Nodes))
+	for _, n := range r.Nodes {
+		byID[n.ID] = n
+	}
+
+	return byID
+}
+
+func ancestors(byID map[string]Node, n Node) []string {
 	var reversed []string
 
 	for cur := n; cur.Parent != ""; {
@@ -219,8 +243,9 @@ func (r Report) requireTree() error {
 }
 
 // validateReachable checks that every row hangs off the root through parents
-// that exist. A row whose parent is missing, or a cycle, would make Path return
-// a truncated or unbounded answer.
+// that exist and can hold rows. A row whose parent is missing, or a cycle, would
+// make Path return a truncated or unbounded answer. A row under a request would
+// have the path of a row under a group of the same name.
 func (r Report) validateReachable(byID map[string]Node) error {
 	for _, n := range r.Nodes {
 		seen := map[string]bool{n.ID: true}
@@ -230,6 +255,11 @@ func (r Report) validateReachable(byID map[string]Node) error {
 			if !ok {
 				return fmt.Errorf("%s: row %q names parent %q, which is not in the report",
 					r.Source, cur.ID, cur.Parent)
+			}
+
+			if parent.Kind == KindRequest {
+				return fmt.Errorf("%s: row %q is nested under the request %q; only a group holds rows",
+					r.Source, cur.ID, parent.ID)
 			}
 
 			if seen[parent.ID] {

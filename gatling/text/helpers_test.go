@@ -7,12 +7,7 @@
 package text_test
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,343 +18,139 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/text"
+	"github.com/galax-io/parsec/internal/corpus"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
-// corpusDirs lists every recorded run. It fails, rather than skips, when there
-// is none: an empty integration run is a failure by constitution.
-func corpusDirs(t *testing.T) []string {
-	t.Helper()
-
-	logs, err := filepath.Glob(filepath.Join("..", "..", "testdata", "corpus", "gatling", "*", "simulation.log"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(logs) == 0 {
-		t.Fatal("no recorded run under testdata/corpus/gatling/<version>/ — the corpus is missing, not optional")
-	}
-
-	// The corpus spans both Gatling log formats. This codec reads one of them,
-	// so an entry is included only when its log is the text one — asked of the
-	// recording rather than assumed from the version, so a mis-recorded entry
-	// fails loudly instead of quietly leaving a version untested.
-	var dirs []string
-
-	for _, log := range logs {
-		format, err := detectFormat(log)
-		if err != nil {
-			t.Fatalf("detecting the format of %s: %v", log, err)
-		}
-
-		if format == gatling.FormatText {
-			dirs = append(dirs, filepath.Dir(log))
-		}
-	}
-
-	if len(dirs) == 0 {
-		t.Fatal("no text recording under testdata/corpus/gatling/<version>/ — the corpus is missing, not optional")
-	}
-
-	return dirs
-}
-
-// canonical decodes a whole log into its canonical text form: one line per
-// item, every string %q-quoted so a lone space and an empty string differ.
-func canonical(r io.Reader) ([]byte, error) {
-	rd, err := text.NewReader(r)
-	if err != nil {
-		return nil, err
-	}
-
-	var b bytes.Buffer
-
-	h := rd.Header()
-	fmt.Fprintf(&b, "HEADER class=%q run=%q start=%d description=%q version=%s\n",
-		h.SimulationClass, h.RunID, h.Start, h.Description, h.Version)
-
-	for _, p := range rd.Assertions() {
-		fmt.Fprintf(&b, "ASSERTION payload=%q\n", p)
-	}
-
-	for _, w := range rd.Warnings() {
-		fmt.Fprintf(&b, "WARNING %s\n", w.String())
-	}
-
-	for {
-		rec, err := rd.Next()
-		if errors.Is(err, io.EOF) {
-			return b.Bytes(), nil
-		}
-
+// codec is what the shared corpus code needs of this codec: which recordings it
+// reads, how it opens a log, and how it numbers a record. A text log has lines,
+// so its records are numbered by their line.
+var codec = gatlingtest.Codec{
+	Corpus: filepath.Join("..", "..", "testdata", "corpus", "gatling"),
+	Format: gatling.FormatText,
+	NewReader: func(r io.Reader) (gatlingtest.RecordReader, error) {
+		rd, err := text.NewReader(r)
 		if err != nil {
 			return nil, err
 		}
 
-		writeRecord(&b, rec)
-	}
-}
-
-func writeRecord(b *bytes.Buffer, rec gatling.Record) {
-	switch rec.Kind {
-	case gatling.KindUser:
-		fmt.Fprintf(b, "%d USER scenario=%q event=%s timestamp=%d\n", rec.Line, rec.Scenario, rec.Event, rec.Timestamp)
-	case gatling.KindRequest:
-		fmt.Fprintf(b, "%d REQUEST groups=%q name=%q start=%d end=%d status=%s message=%q\n",
-			rec.Line, rec.Groups, rec.Name, rec.Start, rec.End, rec.Status, rec.Message)
-	case gatling.KindGroup:
-		fmt.Fprintf(b, "%d GROUP groups=%q start=%d end=%d cumulated=%d status=%s\n",
-			rec.Line, rec.Groups, rec.Start, rec.End, rec.CumulatedResponseTime, rec.Status)
-	case gatling.KindError:
-		fmt.Fprintf(b, "%d ERROR message=%q timestamp=%d\n", rec.Line, rec.Message, rec.Timestamp)
-	case gatling.KindAssertion:
-		fmt.Fprintf(b, "%d ASSERTION payload=%q\n", rec.Line, rec.Payload)
-	case gatling.KindRun, gatling.KindUnknown:
-		fmt.Fprintf(b, "%d %s unexpected in the event stream\n", rec.Line, rec.Kind)
-	default:
-		fmt.Fprintf(b, "%d %s\n", rec.Line, rec.Kind)
-	}
-}
-
-// firstDiff reports the first differing line of two canonical streams.
-func firstDiff(got, want []byte) string {
-	g, w := bytes.Split(got, []byte("\n")), bytes.Split(want, []byte("\n"))
-	for i := 0; i < len(g) && i < len(w); i++ {
-		if !bytes.Equal(g[i], w[i]) {
-			return fmt.Sprintf("line %d:\n got  %s\n want %s", i+1, g[i], w[i])
-		}
-	}
-
-	return fmt.Sprintf("got %d lines, want %d", len(g), len(w))
-}
-
-// triple is the total/ok/ko split Gatling reports every count and rate in.
-type triple struct{ total, ok, ko int64 }
-
-// add counts one recorded operation. It takes the outcome already decided by
-// the caller rather than a status, so neither the wire path nor the model path
-// can quietly fold a value it failed to decode into a real category.
-func (c *triple) add(isOK bool) {
-	c.total++
-
-	if isOK {
-		c.ok++
-	} else {
-		c.ko++
-	}
-}
-
-// statsKey identifies a request by its group path and name, or a group by its
-// path alone (empty name).
-type statsKey struct{ path, name string }
-
-// tally is everything the report can be checked against, derived from the
-// decoded records alone.
-type tally struct {
-	global   triple
-	requests map[statsKey]triple
-	groups   map[statsKey]triple
-	users    map[gatling.Event]int
-	errors   int
-	// injectStart and injectEnd bound the run span exactly as the report bounds it
-	// (FR-021c): request and group starts and user START for the start; request and
-	// group ends and any user event for the end. The header and errors do not count.
-	injectStart, injectEnd int64
-}
-
-// open and close fold one recorded instant into the span, ignoring a time the
-// log could not resolve. Without the guard a single absent value would collapse
-// injectStart to the sentinel and make the span 292 million years, so the
-// report comparison would be made against garbage instead of failing on the
-// defect that produced it.
-func (ta *tally) open(at int64) {
-	if at != gatling.AbsentTimestamp {
-		ta.injectStart = min(ta.injectStart, at)
-	}
-}
-
-func (ta *tally) close(at int64) {
-	if at != gatling.AbsentTimestamp {
-		ta.injectEnd = max(ta.injectEnd, at)
-	}
-}
-
-func decodeTally(t *testing.T, path string) tally {
-	t.Helper()
-
-	f, err := os.Open(path) //nolint:gosec // a corpus path from the test's own glob
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-
-	rd, err := text.NewReader(f)
-	if err != nil {
-		t.Fatalf("NewReader: %v", err)
-	}
-
-	ta := tally{
-		requests:    map[statsKey]triple{},
-		groups:      map[statsKey]triple{},
-		users:       map[gatling.Event]int{},
-		injectStart: math.MaxInt64,
-		injectEnd:   math.MinInt64,
-	}
-
-	for {
-		rec, err := rd.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
+		return rd, nil
+	},
+	NewRunReader: func(r io.Reader) (gatlingtest.ItemReader, error) {
+		rd, err := text.NewRunReader(r)
 		if err != nil {
-			t.Fatalf("Next: %v", err)
+			return nil, err
 		}
 
-		switch rec.Kind {
-		case gatling.KindRequest:
-			k := statsKey{path: strings.Join(rec.Groups, ","), name: rec.Name}
-			c := ta.requests[k]
-			c.add(okStatus(t, rec.Status, rec.Line))
-			ta.requests[k] = c
-			ta.global.add(okStatus(t, rec.Status, rec.Line))
-			ta.open(rec.Start)
-			ta.close(rec.End)
-		case gatling.KindGroup:
-			k := statsKey{path: strings.Join(rec.Groups, ",")}
-			c := ta.groups[k]
-			c.add(okStatus(t, rec.Status, rec.Line))
-			ta.groups[k] = c
-			ta.open(rec.Start)
-			ta.close(rec.End)
-		case gatling.KindUser:
-			ta.users[rec.Event]++
-			if rec.Event == gatling.EventStart {
-				ta.open(rec.Timestamp)
-			}
-
-			ta.close(rec.Timestamp)
-		case gatling.KindError:
-			ta.errors++
-		case gatling.KindRun, gatling.KindAssertion, gatling.KindUnknown:
-		}
-	}
-
-	return ta
+		return rd, nil
+	},
+	Number: gatlingtest.ByLine,
 }
 
-// durationSec is the run span in whole seconds, rounded up, as the report computes it.
-func (ta tally) durationSec() float64 {
-	return math.Ceil(float64(ta.injectEnd-ta.injectStart) / 1000)
-}
-
-// reportStats is the shape shared by global_stats.json and every node of stats.json.
-type reportStats struct {
-	NumberOfRequests              map[string]json.Number `json:"numberOfRequests"`
-	MeanNumberOfRequestsPerSecond map[string]json.Number `json:"meanNumberOfRequestsPerSecond"`
-}
-
-type reportNode struct {
-	Type     string                `json:"type"`
-	Name     string                `json:"name"`
-	Stats    reportStats           `json:"stats"`
-	Contents map[string]reportNode `json:"contents"`
-}
-
-func loadJSON(t *testing.T, path string, into any) {
-	t.Helper()
-
-	f, err := os.Open(path) //nolint:gosec // a corpus path from the test's own glob
+// readReports reads the two files a recorded run's report keeps, in dir:
+// global_stats.json and stats.json. Each is read by its own reader, not by
+// corpus.Accounts, because Accounts skips a file that is absent without an
+// error: here an absent file is a failure, for a text recording always has both.
+// A stats.json of a run with no request and no group holds its total alone, and
+// is read: the log it is held to says whether that is the run.
+func readReports(dir string) (global, stats corpus.Report, err error) {
+	global, err = corpus.FromGlobalStatsJSON(filepath.Join(dir, "global_stats.json"))
 	if err != nil {
-		t.Fatal(err)
+		return corpus.Report{}, corpus.Report{}, err
 	}
-	defer func() { _ = f.Close() }()
 
-	dec := json.NewDecoder(f)
-	dec.UseNumber()
-
-	if err := dec.Decode(into); err != nil {
-		t.Fatalf("%s: %v", path, err)
+	stats, err = corpus.FromStatsJSONAllowingTotalOnly(filepath.Join(dir, "stats.json"))
+	if err != nil {
+		return corpus.Report{}, corpus.Report{}, err
 	}
+
+	return global, stats, nil
 }
 
 // sameAtPrecision compares ours to the report's figure at the precision the
-// report printed it with, which is what "exact" means for a printed double.
-func sameAtPrecision(ours float64, theirs json.Number) bool {
-	s := theirs.String()
-
+// report printed it with, which is what "exact" means for a printed double. A
+// figure the report did not print never matches.
+func sameAtPrecision(ours float64, theirs string) bool {
 	decimals := 0
-	if i := strings.IndexByte(s, '.'); i >= 0 {
-		decimals = len(s) - i - 1
+	if i := strings.IndexByte(theirs, '.'); i >= 0 {
+		decimals = len(theirs) - i - 1
 	}
 
-	return strconv.FormatFloat(ours, 'f', decimals, 64) == s
+	return strconv.FormatFloat(ours, 'f', decimals, 64) == theirs
 }
 
-func checkCounts(t *testing.T, what string, got triple, want map[string]json.Number) {
-	t.Helper()
+// checkRates holds the mean requests per second of a row to the report's, at the
+// precision the report printed. The span is not given any tolerance: the figures
+// of a text report are the span's own, rounded up to whole seconds.
+func checkRates(tb testing.TB, what string, got corpus.Triple, dur float64, rate corpus.Rates) {
+	tb.Helper()
 
-	for name, val := range map[string]int64{"total": got.total, "ok": got.ok, "ko": got.ko} {
-		theirs, err := want[name].Int64()
-		if err != nil {
-			t.Fatalf("%s: %s count %q is not an integer", what, name, want[name])
-		}
-
-		if val != theirs {
-			t.Errorf("%s: %s = %d, report says %d", what, name, val, theirs)
-		}
-	}
-}
-
-func checkRates(t *testing.T, what string, got triple, dur float64, want map[string]json.Number) {
-	t.Helper()
-
-	for name, val := range map[string]int64{"total": got.total, "ok": got.ok, "ko": got.ko} {
-		ours := float64(val) / dur
-		if !sameAtPrecision(ours, want[name]) {
-			t.Errorf("%s: mean %s requests/sec = %v, report says %s", what, name, ours, want[name])
+	for _, r := range []struct {
+		name   string
+		count  int64
+		theirs string
+	}{
+		{"total", got.Total, rate.Total.String()},
+		{"ok", got.OK, rate.OK.String()},
+		{"ko", got.KO, rate.KO.String()},
+	} {
+		if ours := float64(r.count) / dur; !sameAtPrecision(ours, r.theirs) {
+			tb.Errorf("%s: mean %s requests/sec = %v, report says %s", what, r.name, ours, r.theirs)
 		}
 	}
 }
 
-func walk(t *testing.T, node reportNode, path []string, ta tally, dur float64, seen *int) {
-	t.Helper()
+// checkReport holds every row of a report to the fold of the decoded records:
+// the counts exactly, the rates at the printed precision. It returns how many
+// request and group rows it found in the fold, so the caller can say whether the
+// report describes all of them. A row of the report that the log does not have
+// is an error.
+func checkReport(tb testing.TB, rep corpus.Report, ta gatlingtest.Tally, dur float64) (rows int) {
+	tb.Helper()
 
-	for _, child := range node.Contents {
+	source := filepath.Base(rep.Source)
+	paths := rep.Paths()
+
+	for _, node := range rep.Nodes {
 		var (
-			k    statsKey
-			got  triple
+			got  corpus.Triple
 			ok   bool
 			what string
 		)
 
-		switch child.Type {
-		case "REQUEST":
-			k = statsKey{path: strings.Join(path, ","), name: child.Name}
-			got, ok = ta.requests[k]
-			what = "request " + strconv.Quote(child.Name) + " under " + strconv.Quote(k.path)
-		case "GROUP":
-			k = statsKey{path: strings.Join(append(append([]string{}, path...), child.Name), ",")}
-			got, ok = ta.groups[k]
-			what = "group " + strconv.Quote(k.path)
-		default:
-			t.Fatalf("stats.json node %q has unknown type %q", child.Name, child.Type)
+		switch node.Kind {
+		case corpus.KindRoot:
+			got, ok, what = ta.Global, true, "root"
+		case corpus.KindGroup:
+			k := gatlingtest.Key{Path: strings.Join(append(paths[node.ID], node.Name), ",")}
+			got, ok = ta.Groups[k]
+			what = "group " + strconv.Quote(k.Path)
+		case corpus.KindRequest:
+			k := gatlingtest.Key{Path: strings.Join(paths[node.ID], ","), Name: node.Name}
+			got, ok = ta.Requests[k]
+			what = "request " + strconv.Quote(node.Name) + " under " + strconv.Quote(k.Path)
 		}
 
 		if !ok {
-			t.Errorf("%s is in the report but not in the decoded log", what)
+			tb.Errorf("%s is in the report but not in the decoded log", what)
 
 			continue
 		}
 
-		*seen++
-
-		checkCounts(t, what, got, child.Stats.NumberOfRequests)
-		checkRates(t, what, got, dur, child.Stats.MeanNumberOfRequestsPerSecond)
-
-		if child.Type == "GROUP" {
-			walk(t, child, append(append([]string{}, path...), child.Name), ta, dur, seen)
+		if node.Kind != corpus.KindRoot {
+			rows++
 		}
+
+		what = source + " " + what
+
+		if got != node.Requests {
+			tb.Errorf("%s: counts = %+v, report says %+v", what, got, node.Requests)
+		}
+
+		checkRates(tb, what, got, dur, node.Rate)
 	}
+
+	return rows
 }
 
 // Two recordings of the same simulation legitimately differ in three ways:
@@ -388,7 +179,7 @@ func maskedSorted(t *testing.T, dir string) []string {
 	}
 	defer func() { _ = f.Close() }()
 
-	stream, err := canonical(f)
+	stream, err := codec.Canonical(f)
 	if err != nil {
 		t.Fatalf("%s: %v", dir, err)
 	}
@@ -405,14 +196,24 @@ func maskedSorted(t *testing.T, dir string) []string {
 	return lines
 }
 
-// okStatus is the wire path's outcome decision, and fails the read rather than
-// guessing when the decoder produced no status at all.
-func okStatus(t *testing.T, s gatling.Status, line int) bool {
-	t.Helper()
+// checkRun reads the two report files in dir and holds both to the fold ta of
+// the decoded log: every row of each, the root of each included, and, for
+// stats.json, that it describes as many requests and groups as the log has. A
+// report that cannot be read is the returned error; a disagreement is reported
+// through t.
+func checkRun(tb testing.TB, dir string, ta gatlingtest.Tally, dur float64) error {
+	tb.Helper()
 
-	if s == gatling.StatusUnknown {
-		t.Fatalf("line %d: the decoder produced a record with no status", line)
+	global, stats, err := readReports(dir)
+	if err != nil {
+		return err
 	}
 
-	return s == gatling.StatusOK
+	checkReport(tb, global, ta, dur)
+
+	if rows, want := checkReport(tb, stats, ta, dur), len(ta.Requests)+len(ta.Groups); rows != want {
+		tb.Errorf("stats.json describes %d requests and groups, the log has %d", rows, want)
+	}
+
+	return nil
 }

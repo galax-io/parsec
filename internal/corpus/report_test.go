@@ -583,3 +583,103 @@ func TestAHalfReadTreeFailsRatherThanBeingSkipped(t *testing.T) {
 		t.Fatal("Accounts dropped a stats.json it did not understand instead of failing")
 	}
 }
+
+// A caller that knows its run may have sent no request can read the total of a
+// stats.json that holds nothing beneath it. FromStatsJSON stays strict, as the
+// test above holds it.
+func TestAStatsJSONOfATotalAloneIsReadWhenTheCallerAllowsIt(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	body := `{"type":"GROUP","name":"All Requests","pathFormatted":"ROOT",` +
+		`"stats":{"numberOfRequests":{"total":0,"ok":0,"ko":0},` +
+		`"meanNumberOfRequestsPerSecond":{"total":0.0,"ok":0.0,"ko":0.0}}}`
+	if err := os.WriteFile(filepath.Join(dir, "stats.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := corpus.FromStatsJSONAllowingTotalOnly(filepath.Join(dir, "stats.json"))
+	if err != nil {
+		t.Fatalf("FromStatsJSONAllowingTotalOnly: %v", err)
+	}
+
+	if len(rep.Nodes) != 1 || rep.Nodes[0].Kind != corpus.KindRoot {
+		t.Errorf("rows = %+v, want the run total alone", rep.Nodes)
+	}
+
+	if _, err := corpus.FromStatsJSON(filepath.Join(dir, "stats.json")); err == nil {
+		t.Error("FromStatsJSON accepted a total alone: it must stay strict")
+	}
+}
+
+func TestStatsJSONAllowingATotalAloneStillFailsOnAFileItDoesNotUnderstand(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "stats.json")
+
+	if err := os.WriteFile(path, []byte(`{"type":"GROUP","name":"All Requests"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := corpus.FromStatsJSONAllowingTotalOnly(path)
+	if err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("FromStatsJSONAllowingTotalOnly of a file with no figures = %v, want an error naming %s", err, path)
+	}
+}
+
+// Gatling nests rows under a group and never under a request. A report that does
+// was not understood: its rows would keep the names of their ancestors, and a
+// comparison by those names could not tell the request from a group of the same
+// name.
+func TestAStatsJSONWithARowUnderARequestIsRefused(t *testing.T) {
+	t.Parallel()
+
+	const figures = `"stats":{"numberOfRequests":{"total":1,"ok":1,"ko":0},` +
+		`"meanNumberOfRequestsPerSecond":{"total":1.0,"ok":1.0,"ko":0.0}}`
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	body := `{"type":"GROUP","name":"All Requests","pathFormatted":"root",` + figures + `,"contents":{` +
+		`"req_a":{"type":"REQUEST","name":"a","pathFormatted":"req_a",` + figures + `,"contents":{` +
+		`"req_b":{"type":"REQUEST","name":"b","pathFormatted":"req_b",` + figures + `}}}}}`
+
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, read := range map[string]func(string) (corpus.Report, error){
+		"FromStatsJSON":                  corpus.FromStatsJSON,
+		"FromStatsJSONAllowingTotalOnly": corpus.FromStatsJSONAllowingTotalOnly,
+	} {
+		if _, err := read(path); err == nil || !strings.Contains(err.Error(), "req_b") {
+			t.Errorf("%s of a row under a request = %v, want an error naming the row", name, err)
+		}
+	}
+}
+
+// Paths states for every row what Path states for one.
+func TestPathsAgreesWithPathOnEveryRow(t *testing.T) {
+	t.Parallel()
+
+	for _, version := range []string{"3.11.5", "3.13.1", "3.15.1"} {
+		accounts, err := corpus.Accounts(corpusDir(version))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for source, rep := range accounts {
+			paths := rep.Paths()
+
+			if len(paths) != len(rep.Nodes) {
+				t.Errorf("%s %s: %d paths for %d rows", version, source, len(paths), len(rep.Nodes))
+			}
+
+			for _, n := range rep.Nodes {
+				if got, want := paths[n.ID], rep.Path(n); !slices.Equal(got, want) {
+					t.Errorf("%s %s: path of row %q = %q, want %q", version, source, n.ID, got, want)
+				}
+			}
+		}
+	}
+}

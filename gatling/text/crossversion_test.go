@@ -12,7 +12,7 @@ import (
 func TestCrossVersion(t *testing.T) {
 	t.Parallel()
 
-	dirs := corpusDirs(t)
+	dirs := codec.Dirs(t)
 	if len(dirs) < 2 {
 		t.Fatalf("cross-version equality needs two recordings, found %d", len(dirs))
 	}

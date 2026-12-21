@@ -24,7 +24,7 @@ const cyrillicName = "Проверка /ok"
 func TestTheCyrillicNameSurvivesEveryRecording(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -53,7 +53,7 @@ func TestTheCyrillicNameSurvivesEveryRecording(t *testing.T) {
 func TestOneLogHoldsBothEncodings(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -85,7 +85,7 @@ func TestOneLogHoldsBothEncodings(t *testing.T) {
 func TestEveryDecodedStringIsValidUTF8(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -107,7 +107,7 @@ func TestEveryDecodedStringIsValidUTF8(t *testing.T) {
 func TestNamesAreRepeatedFarMoreOftenThanTheyAreIntroduced(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 

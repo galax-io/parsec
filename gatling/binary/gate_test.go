@@ -24,7 +24,7 @@ func TestSupportedRangeEqualsTheCorpus(t *testing.T) {
 
 	var recorded []gatling.Version
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		v, err := gatling.ParseVersion(filepath.Base(dir))
 		if err != nil {
 			t.Fatalf("corpus entry %q is not a version directory: %v", dir, err)

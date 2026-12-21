@@ -11,6 +11,7 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/binary"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 // One byte changed anywhere in a real recording. Every outcome must be one a
@@ -26,7 +27,7 @@ import (
 func TestOneCorruptedByteEitherDecodesDifferentlyOrFailsNamingIt(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join(corpusDirs(t)[0], "simulation.log"))
+	raw, err := os.ReadFile(filepath.Join(codec.Dirs(t)[0], "simulation.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func decodeCanonical(raw []byte) (string, error) {
 			return "", err
 		}
 
-		writeRecord(&b, n, rec)
+		gatlingtest.WriteRecord(&b, n, rec)
 	}
 }
 

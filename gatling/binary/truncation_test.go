@@ -78,7 +78,7 @@ func corpusLog(t *testing.T, dir string) []byte {
 func TestCutAtEveryOffset(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -193,7 +193,7 @@ func assertPrefixOf(t *testing.T, n int, recs, whole []gatling.Record) {
 func TestCutInsideRunRecord(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 
 	for _, n := range []int{1, 2, 5, 9} {
 		_, ending, err := readCut(raw[:n])
@@ -216,7 +216,7 @@ func TestCutInsideRunRecord(t *testing.T) {
 func TestTruncationIsTerminal(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 
 	rd, err := binary.NewReader(bytes.NewReader(raw[:len(raw)-3]))
 	if err != nil {
@@ -245,7 +245,7 @@ func TestTruncationIsTerminal(t *testing.T) {
 func TestTruncationReachesRunReader(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 
 	rd, err := binary.NewRunReader(bytes.NewReader(raw[:len(raw)-3]))
 	if err != nil {
@@ -276,7 +276,7 @@ func TestTruncationReachesRunReader(t *testing.T) {
 func TestIntactRecordingIsNotTruncated(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -296,7 +296,7 @@ func TestIntactRecordingIsNotTruncated(t *testing.T) {
 func TestACutOnARecordBoundaryIsASilentShorterLog(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 	whole, _, _ := readCut(raw)
 
 	boundaries := 0
@@ -343,7 +343,7 @@ func (s *stalledAfter) Read(p []byte) (int, error) {
 func TestAStalledSourceEndsTheReadRatherThanHanging(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 
 	rd, err := binary.NewReader(&stalledAfter{data: raw[:len(raw)-3]})
 	if err != nil {
@@ -369,7 +369,7 @@ func TestAStalledSourceEndsTheReadRatherThanHanging(t *testing.T) {
 func TestAStalledSourceEndsTheConstructorRatherThanHanging(t *testing.T) {
 	t.Parallel()
 
-	raw := corpusLog(t, corpusDirs(t)[0])
+	raw := corpusLog(t, codec.Dirs(t)[0])
 
 	if _, err := binary.NewReader(&stalledAfter{data: raw[:4]}); !errors.Is(err, io.ErrNoProgress) {
 		t.Fatalf("NewReader over a stalled source = %v; want io.ErrNoProgress", err)

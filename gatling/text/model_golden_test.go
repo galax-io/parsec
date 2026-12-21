@@ -14,14 +14,14 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/text"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 	"github.com/galax-io/parsec/model"
 )
 
-// modelTally is decodeTally's counterpart, folded from the canonical types
-// instead of the wire records. It produces the same tally so the very same
-// report-checking machinery judges both, and a disagreement can only be the
-// conversion's.
-func modelTally(t *testing.T, path string) tally {
+// modelTally is the fold of the log records' counterpart, folded from the
+// canonical types instead of the wire records. It produces the same tally so a
+// disagreement can only be the conversion's.
+func modelTally(t *testing.T, path string) gatlingtest.Tally {
 	t.Helper()
 
 	f, err := os.Open(path) //nolint:gosec // a corpus path from the test's own glob
@@ -35,13 +35,7 @@ func modelTally(t *testing.T, path string) tally {
 		t.Fatalf("NewRunReader: %v", err)
 	}
 
-	ta := tally{
-		requests:    map[statsKey]triple{},
-		groups:      map[statsKey]triple{},
-		users:       map[gatling.Event]int{},
-		injectStart: math.MaxInt64,
-		injectEnd:   math.MinInt64,
-	}
+	ta := gatlingtest.NewTally()
 
 	for {
 		it, err := rd.Next()
@@ -55,34 +49,29 @@ func modelTally(t *testing.T, path string) tally {
 
 		switch it.Kind {
 		case model.ItemSample:
-			k := statsKey{path: strings.Join(it.Sample.Groups, ","), name: it.Sample.Name}
-			c := ta.requests[k]
-			c.add(okOutcome(t, it.Sample.Outcome, it.Sample.Name))
-			ta.requests[k] = c
-			ta.global.add(okOutcome(t, it.Sample.Outcome, it.Sample.Name))
+			ta.Request(gatlingtest.Key{Path: strings.Join(it.Sample.Groups, ","), Name: it.Sample.Name},
+				okOutcome(t, it.Sample.Outcome, it.Sample.Name))
 			openAt(&ta, it.Sample.Start)
-			ta.injectEnd = max(ta.injectEnd, endAfter(it.Sample.Start, it.Sample.Duration))
+			ta.Close(endAfter(it.Sample.Start, it.Sample.Duration))
 		case model.ItemGroup:
-			k := statsKey{path: strings.Join(it.Group.Groups, ",")}
-			c := ta.groups[k]
-			c.add(okOutcome(t, it.Group.Outcome, strings.Join(it.Group.Groups, ",")))
-			ta.groups[k] = c
+			ta.Group(gatlingtest.Key{Path: strings.Join(it.Group.Groups, ",")},
+				okOutcome(t, it.Group.Outcome, strings.Join(it.Group.Groups, ",")))
 			openAt(&ta, it.Group.Start)
-			ta.injectEnd = max(ta.injectEnd, endAfter(it.Group.Start, it.Group.Duration))
+			ta.Close(endAfter(it.Group.Start, it.Group.Duration))
 		case model.ItemUser:
 			switch it.User.Kind {
 			case model.UserStart:
-				ta.users[gatling.EventStart]++
+				ta.Users[gatling.EventStart]++
 				openAt(&ta, it.User.At)
 			case model.UserEnd:
-				ta.users[gatling.EventEnd]++
+				ta.Users[gatling.EventEnd]++
 			case model.UserEventUnknown:
 				t.Fatalf("%s: the conversion produced a user event with no kind", it.User.Scenario)
 			}
 
 			closeAt(&ta, it.User.At)
 		case model.ItemError:
-			ta.errors++
+			ta.Errors++
 		case model.ItemAssertion:
 			// An assertion written among the events; not a measurement.
 		case model.ItemUnknown:
@@ -110,15 +99,15 @@ func okOutcome(t *testing.T, o model.Outcome, what string) bool {
 // openAt and closeAt fold one recorded instant into the span, ignoring a time
 // the source could not resolve. The zero time's UnixMilli is year 1, so without
 // the guard one such value would silently open the run there.
-func openAt(ta *tally, at time.Time) {
+func openAt(ta *gatlingtest.Tally, at time.Time) {
 	if !at.IsZero() {
-		ta.injectStart = min(ta.injectStart, at.UnixMilli())
+		ta.Open(at.UnixMilli())
 	}
 }
 
-func closeAt(ta *tally, at time.Time) {
+func closeAt(ta *gatlingtest.Tally, at time.Time) {
 	if !at.IsZero() {
-		ta.injectEnd = max(ta.injectEnd, at.UnixMilli())
+		ta.Close(at.UnixMilli())
 	}
 }
 
@@ -140,47 +129,55 @@ func endAfter(start time.Time, d model.Opt[time.Duration]) int64 {
 func TestModelMatchesTheWireRecords(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
 			log := filepath.Join(dir, "simulation.log")
-			wire := decodeTally(t, log)
+			wire := codec.FoldRecords(t, dir)
 			mdl := modelTally(t, log)
 
-			if wire.global != mdl.global {
-				t.Errorf("run totals: model %+v, wire %+v", mdl.global, wire.global)
+			if wire.Global != mdl.Global {
+				t.Errorf("run totals: model %+v, wire %+v", mdl.Global, wire.Global)
 			}
 
-			if len(wire.requests) != len(mdl.requests) {
-				t.Errorf("model has %d request positions, wire has %d", len(mdl.requests), len(wire.requests))
+			if len(wire.Requests) != len(mdl.Requests) {
+				t.Errorf("model has %d request positions, wire has %d", len(mdl.Requests), len(wire.Requests))
 			}
 
-			for k, want := range wire.requests {
-				if got := mdl.requests[k]; got != want {
+			for k, want := range wire.Requests {
+				if got := mdl.Requests[k]; got != want {
 					t.Errorf("request %v: model %+v, wire %+v", k, got, want)
 				}
 			}
 
-			for k, want := range wire.groups {
-				if got := mdl.groups[k]; got != want {
+			for k, want := range wire.Groups {
+				if got := mdl.Groups[k]; got != want {
 					t.Errorf("group %v: model %+v, wire %+v", k, got, want)
 				}
 			}
 
 			for _, e := range []gatling.Event{gatling.EventStart, gatling.EventEnd} {
-				if wire.users[e] != mdl.users[e] {
-					t.Errorf("user %v: model %d, wire %d", e, mdl.users[e], wire.users[e])
+				if wire.Users[e] != mdl.Users[e] {
+					t.Errorf("user %v: model %d, wire %d", e, mdl.Users[e], wire.Users[e])
 				}
 			}
 
-			if wire.errors != mdl.errors {
-				t.Errorf("run errors: model %d, wire %d", mdl.errors, wire.errors)
+			if wire.Errors != mdl.Errors {
+				t.Errorf("run errors: model %d, wire %d", mdl.Errors, wire.Errors)
 			}
 
-			t.Logf("%s through the model: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors",
-				filepath.Base(dir), mdl.global.total, mdl.global.ok, mdl.global.ko, len(mdl.groups),
-				mdl.users[gatling.EventStart], mdl.users[gatling.EventEnd], mdl.errors)
+			if wire.Start != mdl.Start {
+				t.Errorf("run start: model %d, wire %d", mdl.Start, wire.Start)
+			}
+
+			if wire.End != mdl.End {
+				t.Errorf("run end: model %d, wire %d", mdl.End, wire.End)
+			}
+
+			t.Logf("%s through the model: %d requests (%d ok, %d ko), %d groups, %d user starts, %d user ends, %d errors, span %d..%d ms",
+				filepath.Base(dir), mdl.Global.Total, mdl.Global.OK, mdl.Global.KO, len(mdl.Groups),
+				mdl.Users[gatling.EventStart], mdl.Users[gatling.EventEnd], mdl.Errors, mdl.Start, mdl.End)
 		})
 	}
 }

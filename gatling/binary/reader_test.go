@@ -14,7 +14,7 @@ import (
 func TestTheHeaderIsCompleteBeforeTheFirstRecord(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		version := filepath.Base(dir)
 
 		t.Run(version, func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestTheHeaderIsCompleteBeforeTheFirstRecord(t *testing.T) {
 func TestAssertionPayloadsArriveVerbatim(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -99,7 +99,7 @@ func TestAssertionPayloadsArriveVerbatim(t *testing.T) {
 func TestEveryRecordCarriesItsGroupPath(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -155,7 +155,7 @@ func TestEveryRecordCarriesItsGroupPath(t *testing.T) {
 func TestTheGroupPathIsReusedBetweenRecords(t *testing.T) {
 	t.Parallel()
 
-	dir := corpusDirs(t)[0]
+	dir := codec.Dirs(t)[0]
 
 	rd, err := binary.NewReader(openCorpus(t, dir))
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/galax-io/parsec/internal/corpus"
+	"github.com/galax-io/parsec/internal/gatlingtest"
 )
 
 // The run's own report states a figure for every request and every group, not
@@ -24,7 +25,7 @@ import (
 func TestDecodedPerRequestFiguresMatchTheRunReport(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -37,7 +38,7 @@ func TestDecodedPerRequestFiguresMatchTheRunReport(t *testing.T) {
 				t.Fatal("the recording carries no account of its own numbers, so it proves nothing")
 			}
 
-			ta := foldByHand(t, dir)
+			ta := codec.FoldRecords(t, dir)
 			trees := 0
 
 			for source, rep := range accounts {
@@ -66,27 +67,27 @@ func TestDecodedPerRequestFiguresMatchTheRunReport(t *testing.T) {
 // which is what "exact" means for one of those; a report that does not state it
 // — the generated HTML has one events-per-second column and no per-outcome
 // split — is not compared against a figure it never gave.
-func compareNode(t *testing.T, source string, rep corpus.Report, node corpus.Node, ta handTally) {
+func compareNode(t *testing.T, source string, rep corpus.Report, node corpus.Node, ta gatlingtest.Tally) {
 	t.Helper()
 
 	var (
-		key  handKey
-		got  counts
+		key  gatlingtest.Key
+		got  corpus.Triple
 		ok   bool
 		what string
 	)
 
 	switch node.Kind {
 	case corpus.KindRoot:
-		got, ok, what = ta.global, true, "the run total"
+		got, ok, what = ta.Global, true, "the run total"
 	case corpus.KindGroup:
-		key = handKey{path: strings.Join(append(rep.Path(node), node.Name), ",")}
-		got, ok = ta.groups[key]
-		what = "group " + strconv.Quote(key.path)
+		key = gatlingtest.Key{Path: strings.Join(append(rep.Path(node), node.Name), ",")}
+		got, ok = ta.Groups[key]
+		what = "group " + strconv.Quote(key.Path)
 	case corpus.KindRequest:
-		key = handKey{path: strings.Join(rep.Path(node), ","), name: node.Name}
-		got, ok = ta.requests[key]
-		what = "request " + strconv.Quote(node.Name) + " under " + strconv.Quote(key.path)
+		key = gatlingtest.Key{Path: strings.Join(rep.Path(node), ","), Name: node.Name}
+		got, ok = ta.Requests[key]
+		what = "request " + strconv.Quote(node.Name) + " under " + strconv.Quote(key.Path)
 	}
 
 	if !ok {
@@ -95,9 +96,9 @@ func compareNode(t *testing.T, source string, rep corpus.Report, node corpus.Nod
 		return
 	}
 
-	if want := (counts{int(node.Requests.Total), int(node.Requests.OK), int(node.Requests.KO)}); got != want {
+	if want := node.Requests; got != want {
 		t.Errorf("%s: %s decoded %d (%d ok, %d ko); the report says %d (%d ok, %d ko)",
-			source, what, got.total, got.ok, got.ko, want.total, want.ok, want.ko)
+			source, what, got.Total, got.OK, got.KO, want.Total, want.OK, want.KO)
 	}
 
 	compareRate(t, source, what, got, node.Rate, handDuration(t, ta))
@@ -124,17 +125,17 @@ func compareNode(t *testing.T, source string, rep corpus.Report, node corpus.Nod
 // exactly the span the fold measures, 4.0 seconds across all five recordings and
 // all three figures — and a decoder that lost the run's start or end moves the
 // span by far more than a second, which is the failure this is here to catch.
-func compareRate(t *testing.T, source, what string, got counts, rate corpus.Rates, dur float64) {
+func compareRate(t *testing.T, source, what string, got corpus.Triple, rate corpus.Rates, dur float64) {
 	t.Helper()
 
 	for _, r := range []struct {
 		name   string
-		ours   int
+		ours   int64
 		theirs string
 	}{
-		{"total", got.total, rate.Total.String()},
-		{"ok", got.ok, rate.OK.String()},
-		{"ko", got.ko, rate.KO.String()},
+		{"total", got.Total, rate.Total.String()},
+		{"ok", got.OK, rate.OK.String()},
+		{"ko", got.KO, rate.KO.String()},
 	} {
 		if r.theirs == "" {
 			continue
@@ -168,15 +169,15 @@ func compareRate(t *testing.T, source, what string, got counts, rate corpus.Rate
 
 // handDuration is the run span in whole seconds, rounded up, as the report
 // computes it.
-func handDuration(t *testing.T, ta handTally) float64 {
+func handDuration(t *testing.T, ta gatlingtest.Tally) float64 {
 	t.Helper()
 
-	if ta.end <= ta.start {
+	if ta.End <= ta.Start {
 		t.Fatalf("the run spans no time (%d to %d): every rate derived from it would be infinite",
-			ta.start, ta.end)
+			ta.Start, ta.End)
 	}
 
-	return math.Ceil(float64(ta.end-ta.start) / 1000)
+	return ta.Seconds()
 }
 
 // Every row the report names must be in the decoded log, and every request and
@@ -186,7 +187,7 @@ func handDuration(t *testing.T, ta handTally) float64 {
 func TestEveryDecodedRequestAndGroupIsInTheReport(t *testing.T) {
 	t.Parallel()
 
-	for _, dir := range corpusDirs(t) {
+	for _, dir := range codec.Dirs(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 
@@ -195,32 +196,32 @@ func TestEveryDecodedRequestAndGroupIsInTheReport(t *testing.T) {
 				t.Fatalf("reading what the run said about itself: %v", err)
 			}
 
-			named := map[handKey]bool{}
+			named := map[gatlingtest.Key]bool{}
 
 			for _, rep := range accounts {
 				for _, node := range rep.Nodes {
 					switch node.Kind {
 					case corpus.KindGroup:
-						named[handKey{path: strings.Join(append(rep.Path(node), node.Name), ",")}] = true
+						named[gatlingtest.Key{Path: strings.Join(append(rep.Path(node), node.Name), ",")}] = true
 					case corpus.KindRequest:
-						named[handKey{path: strings.Join(rep.Path(node), ","), name: node.Name}] = true
+						named[gatlingtest.Key{Path: strings.Join(rep.Path(node), ","), Name: node.Name}] = true
 					case corpus.KindRoot:
 					}
 				}
 			}
 
-			ta := foldByHand(t, dir)
+			ta := codec.FoldRecords(t, dir)
 
-			for k := range ta.requests {
+			for k := range ta.Requests {
 				if !named[k] {
 					t.Errorf("the log records request %q under %q; no account of the run names it",
-						k.name, k.path)
+						k.Name, k.Path)
 				}
 			}
 
-			for k := range ta.groups {
+			for k := range ta.Groups {
 				if !named[k] {
-					t.Errorf("the log records group %q; no account of the run names it", k.path)
+					t.Errorf("the log records group %q; no account of the run names it", k.Path)
 				}
 			}
 		})

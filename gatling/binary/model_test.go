@@ -121,7 +121,7 @@ func openReader(t *testing.T, dir string, open func(io.Reader) (runReader, error
 func newestBinary(t *testing.T) string {
 	t.Helper()
 
-	dirs := corpusDirs(t)
+	dirs := codec.Dirs(t)
 
 	return dirs[len(dirs)-1]
 }

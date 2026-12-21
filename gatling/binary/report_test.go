@@ -6,12 +6,6 @@ import (
 	"github.com/galax-io/parsec/internal/corpus"
 )
 
-// counts is what a run said about itself: how many requests it recorded, and how
-// many of them failed.
-type counts struct {
-	total, ok, ko int
-}
-
 // runAccounts is the run total from every account a recording carries, keyed by
 // the artefact it came from.
 //
@@ -24,7 +18,7 @@ type counts struct {
 //
 // The reading itself lives in internal/corpus, which both codecs share, so the
 // two corpora are compared by the same code rather than by two copies of it.
-func runAccounts(t *testing.T, dir string) map[string]counts {
+func runAccounts(t *testing.T, dir string) map[string]corpus.Triple {
 	t.Helper()
 
 	accounts, err := corpus.Accounts(dir)
@@ -32,7 +26,7 @@ func runAccounts(t *testing.T, dir string) map[string]counts {
 		t.Fatalf("reading what the run said about itself: %v", err)
 	}
 
-	out := make(map[string]counts, len(accounts))
+	out := make(map[string]corpus.Triple, len(accounts))
 
 	for source, rep := range accounts {
 		root, ok := rep.Root()
@@ -42,11 +36,7 @@ func runAccounts(t *testing.T, dir string) map[string]counts {
 			continue
 		}
 
-		out[source] = counts{
-			total: int(root.Requests.Total),
-			ok:    int(root.Requests.OK),
-			ko:    int(root.Requests.KO),
-		}
+		out[source] = root.Requests
 	}
 
 	return out

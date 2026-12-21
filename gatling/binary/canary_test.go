@@ -164,7 +164,7 @@ func TestCanary(t *testing.T) {
 					run.Version)
 			}
 
-			ta := foldByHand(t, run.Dir)
+			ta := codec.FoldRecords(t, run.Dir)
 			trees := 0
 
 			for source, rep := range accounts {
@@ -183,7 +183,7 @@ func TestCanary(t *testing.T) {
 			}
 
 			summarize(t, "Gatling %s: %d requests (%d ok, %d ko), %d request names, %d groups — matched its own report",
-				run.Version, ta.global.total, ta.global.ok, ta.global.ko, len(ta.requests), len(ta.groups))
+				run.Version, ta.Global.Total, ta.Global.OK, ta.Global.KO, len(ta.Requests), len(ta.Groups))
 		})
 	}
 }

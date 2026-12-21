@@ -19,26 +19,19 @@ import (
 func largest(b *testing.B) []byte {
 	b.Helper()
 
-	logs, err := filepath.Glob(filepath.Join("..", "..", "testdata", "corpus", "gatling", "*", "simulation.log"))
-	if err != nil {
-		b.Fatal(err)
-	}
-
 	var biggest []byte
 
-	for _, log := range logs {
-		raw, err := os.ReadFile(log) //nolint:gosec // a corpus path from the benchmark's own glob
+	// A log no format claims fails the benchmark: passing over it would measure a
+	// smaller recording than the baseline was taken on.
+	for _, dir := range codec.Dirs(b) {
+		raw, err := os.ReadFile(filepath.Join(dir, "simulation.log")) //nolint:gosec // a corpus path from the codec's own list
 		if err != nil {
 			b.Fatal(err)
 		}
 
-		if len(raw) > 0 && raw[0] == 0x00 && len(raw) > len(biggest) {
+		if len(raw) > len(biggest) {
 			biggest = raw
 		}
-	}
-
-	if biggest == nil {
-		b.Fatal("no binary recording found")
 	}
 
 	return biggest

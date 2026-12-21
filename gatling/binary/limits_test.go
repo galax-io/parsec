@@ -49,7 +49,7 @@ func TestALengthPastTheEndIsRefusedWithoutReservingIt(t *testing.T) {
 func TestTruncationFailsNamingTheOffsetOrLandsOnABoundary(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join(corpusDirs(t)[0], "simulation.log"))
+	raw, err := os.ReadFile(filepath.Join(codec.Dirs(t)[0], "simulation.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
