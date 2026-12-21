@@ -53,13 +53,28 @@ func NewTally() Tally {
 
 // Request counts one request in its row and in Global.
 func (ta *Tally) Request(k Key, ok bool) {
-	ta.Requests[k] = count(ta.Requests[k], ok)
-	ta.Global = count(ta.Global, ok)
+	ta.Requests[k] = countRecord(ta.Requests[k], ok)
+	ta.Global = countRecord(ta.Global, ok)
 }
 
 // Group counts one group traversal in its row. Global stays as it is.
 func (ta *Tally) Group(k Key, ok bool) {
-	ta.Groups[k] = count(ta.Groups[k], ok)
+	ta.Groups[k] = countRecord(ta.Groups[k], ok)
+}
+
+// countRecord adds one operation of the log to a split. The fold through the
+// primitives counts for itself, in countOutcome: a mistake in one arithmetic must
+// not be in both sides of the comparison.
+func countRecord(t corpus.Triple, ok bool) corpus.Triple {
+	t.Total++
+
+	if ok {
+		t.OK++
+	} else {
+		t.KO++
+	}
+
+	return t
 }
 
 // Open lowers the start of the span to at, ignoring a time the log could not

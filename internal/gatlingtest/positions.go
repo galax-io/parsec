@@ -14,8 +14,8 @@ import (
 
 // Positions is a second fold of a run, through the primitives of the model: rows
 // keyed by model.Position and a span bounded by model.Bounds. It writes no
-// definition of its own, and shares nothing with the fold of the log records
-// beyond the counting of a triple, so the comparison of the two means something.
+// definition of its own, and shares nothing with the fold of the log records, the
+// counting included, so the comparison of the two means something.
 type Positions struct {
 	// Global is the count of samples, groups excluded.
 	Global corpus.Triple
@@ -92,41 +92,42 @@ func (c Codec) foldPositions(r io.Reader) (Positions, error) {
 
 // add counts one item under its position.
 func (p *Positions) add(it *model.Item) error {
+	var err error
+
 	switch it.Kind {
 	case model.ItemSample:
-		ok, err := okOutcome(it.Sample.Outcome)
-		if err != nil {
-			return err
-		}
-
 		pos := it.Sample.Position()
-		p.Requests[pos] = count(p.Requests[pos], ok)
-		p.Global = count(p.Global, ok)
-	case model.ItemGroup:
-		ok, err := okOutcome(it.Group.Outcome)
-		if err != nil {
+		if p.Requests[pos], err = countOutcome(p.Requests[pos], it.Sample.Outcome); err != nil {
 			return err
 		}
 
+		p.Global, err = countOutcome(p.Global, it.Sample.Outcome)
+	case model.ItemGroup:
 		pos := it.Group.Position()
-		p.Groups[pos] = count(p.Groups[pos], ok)
+		p.Groups[pos], err = countOutcome(p.Groups[pos], it.Group.Outcome)
 	case model.ItemUser, model.ItemError, model.ItemAssertion:
 		// Bounded by Extend; nothing a report counts.
 	case model.ItemUnknown:
-		return errors.New("the conversion produced an item of unknown kind")
+		err = errors.New("the conversion produced an item of unknown kind")
 	}
 
-	return nil
+	return err
 }
 
-func okOutcome(o model.Outcome) (bool, error) {
+// countOutcome adds one item to a split. The fold of the log records counts for
+// itself, in countRecord: a mistake in one arithmetic must not be in both sides
+// of the comparison.
+func countOutcome(t corpus.Triple, o model.Outcome) (corpus.Triple, error) {
 	switch o {
 	case model.OutcomeSuccess:
-		return true, nil
+		t.OK++
 	case model.OutcomeFailure:
-		return false, nil
+		t.KO++
 	case model.OutcomeUnknown:
+		return t, errors.New("the conversion produced an item with no outcome")
 	}
 
-	return false, errors.New("the conversion produced an item with no outcome")
+	t.Total++
+
+	return t, nil
 }
