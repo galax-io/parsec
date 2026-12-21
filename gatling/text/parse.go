@@ -143,6 +143,23 @@ func fieldCountError(lineNo int, kind string, want, got int) error {
 	}
 }
 
+// fieldError is the error for a field whose value cannot be read: what the
+// reader needed there and what it found.
+func fieldError(b []byte, lineNo int, expected string) error {
+	return &gatling.SyntaxError{
+		Format:   gatling.FormatText,
+		Line:     lineNo,
+		Expected: expected,
+		Found:    quote(b),
+	}
+}
+
+// notInteger is the fieldError of a field that does not hold a decimal an int64
+// can carry. what names the field.
+func notInteger(b []byte, lineNo int, what string) error {
+	return fieldError(b, lineNo, "an integer "+what)
+}
+
 // parseHeaderVersion splits a RUN line and parses the one field the gate rules
 // on: the Gatling version. It returns the fields and their count so the caller
 // can apply the gate, decode the rest with parseHeaderRest, and apply the
@@ -482,12 +499,7 @@ func parseEvent(b []byte, lineNo int) (gatling.Event, error) {
 func parseRunStart(b []byte, lineNo int, what string) (int64, error) {
 	v, ok := parseInt(b)
 	if !ok || v < 0 || v > wire.MaxRunStart {
-		return 0, &gatling.SyntaxError{
-			Format:   gatling.FormatText,
-			Line:     lineNo,
-			Expected: "an epoch millisecond " + what + " no later than " + strconv.FormatInt(wire.MaxRunStart, 10),
-			Found:    quote(b),
-		}
+		return 0, fieldError(b, lineNo, "an epoch millisecond "+what+" no later than "+strconv.FormatInt(wire.MaxRunStart, 10))
 	}
 
 	return v, nil
@@ -510,12 +522,7 @@ func parseRunStart(b []byte, lineNo int, what string) (int64, error) {
 func parseTimestamp(b []byte, lineNo int, what string) (int64, error) {
 	v, ok := parseInt(b)
 	if !ok {
-		return 0, &gatling.SyntaxError{
-			Format:   gatling.FormatText,
-			Line:     lineNo,
-			Expected: "an integer " + what,
-			Found:    quote(b),
-		}
+		return 0, notInteger(b, lineNo, what)
 	}
 
 	if v < 0 {
@@ -531,12 +538,7 @@ func parseTimestamp(b []byte, lineNo int, what string) (int64, error) {
 func parseSigned(b []byte, lineNo int, what string) (int64, error) {
 	v, ok := parseInt(b)
 	if !ok {
-		return 0, &gatling.SyntaxError{
-			Format:   gatling.FormatText,
-			Line:     lineNo,
-			Expected: "an integer " + what,
-			Found:    quote(b),
-		}
+		return 0, notInteger(b, lineNo, what)
 	}
 
 	return v, nil

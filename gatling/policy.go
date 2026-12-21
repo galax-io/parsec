@@ -42,15 +42,6 @@ func (p Policy) Apply(found Version, opts ...Option) (Verdict, Warning, error) {
 	case VerdictAccepted:
 		return verdict, Warning{}, nil
 
-	case VerdictRefused:
-		return verdict, Warning{}, &VersionError{
-			Found:   found.String(),
-			Version: found,
-			Parsed:  true,
-			Min:     p.Min,
-			Max:     p.Max,
-		}
-
 	case VerdictUnverified:
 		if o.strict {
 			return VerdictRefused, Warning{}, &UnverifiedError{Version: found, Min: p.Min, Max: p.Max}
@@ -58,12 +49,12 @@ func (p Policy) Apply(found Version, opts ...Option) (Verdict, Warning, error) {
 
 		return verdict, Warning{Version: found, Min: p.Min, Max: p.Max}, nil
 
-	case VerdictUnknown:
-	}
-
 	// gate never returns VerdictUnknown. If one ever reaches here the gate has
 	// not run, and a gate that has not run refuses: failing open would decode a
 	// log nothing has vouched for.
+	case VerdictRefused, VerdictUnknown:
+	}
+
 	return VerdictRefused, Warning{}, &VersionError{
 		Found:   found.String(),
 		Version: found,

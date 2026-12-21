@@ -129,16 +129,14 @@ func Detect(head []byte) (Format, error) {
 		return FormatUnknown, &FormatError{Short: true}
 	}
 
-	// Set by any rule the bytes could still satisfy, so a caller is told to
-	// fetch more only when more would settle it.
-	short := false
-
 	match, couldMatch := binaryOpening(head)
 	if match {
 		return FormatBinary, nil
 	}
 
-	short = couldMatch
+	// Set by any rule the bytes could still satisfy, so a caller is told to
+	// fetch more only when more would settle it.
+	short := couldMatch
 
 	for _, opening := range textOpenings {
 		if hasPrefix(head, opening) {
