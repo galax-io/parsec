@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/wire"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 	"github.com/galax-io/parsec/model"
 )
 

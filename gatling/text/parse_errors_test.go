@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 	"github.com/galax-io/parsec/gatling/text"
-	"github.com/galax-io/parsec/internal/wire"
 )
 
 // userLine is an event record that decodes, written ahead of a broken one so

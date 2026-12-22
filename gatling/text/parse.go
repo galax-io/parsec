@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/wire"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 )
 
 // minVersion and maxVersion bound what this codec accepts without a warning.

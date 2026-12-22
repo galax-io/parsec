@@ -2,10 +2,9 @@ package text
 
 import (
 	"io"
-	"slices"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/wire"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -26,8 +25,7 @@ import (
 // which is a runtime throw recover cannot catch. Give each goroutine its own
 // reader over its own stream.
 type RunReader struct {
-	rd  *Reader
-	run model.Run
+	shared wire.RunReader
 }
 
 // NewRunReader reads the preamble and the run header from r, applies the
@@ -51,10 +49,7 @@ func NewRunReader(r io.Reader, opts ...gatling.Option) (*RunReader, error) {
 
 	oldest, newest := SupportedVersions()
 
-	return &RunReader{
-		rd:  rd,
-		run: wire.NewRun(rd.Header(), Capabilities(), wire.Warnings(rd.Warnings(), oldest, newest), rd.Assertions()),
-	}, nil
+	return &RunReader{shared: wire.NewRunReader(rd, Capabilities(), oldest, newest)}, nil
 }
 
 // Run returns everything about this run that does not grow with its length: its
@@ -65,13 +60,7 @@ func NewRunReader(r io.Reader, opts ...gatling.Option) (*RunReader, error) {
 // are read. The slices are the caller's own — mutating them cannot disturb
 // another caller or this reader — which is the rule [Reader.Assertions] and
 // [Reader.Warnings] already keep.
-func (x *RunReader) Run() model.Run {
-	run := x.run
-	run.Warnings = slices.Clone(x.run.Warnings)
-	run.Assertions = slices.Clone(x.run.Assertions)
-
-	return run
-}
+func (x *RunReader) Run() model.Run { return x.shared.Run() }
 
 // Next returns the next item of the run, or io.EOF at the end.
 //
@@ -85,20 +74,4 @@ func (x *RunReader) Run() model.Run {
 //
 // The returned item's Groups slice is valid until the next call; copy it to
 // keep it.
-func (x *RunReader) Next() (model.Item, error) {
-	var it model.Item
-
-	for {
-		rec, err := x.rd.Next()
-		if err != nil {
-			return model.Item{}, err
-		}
-
-		if wire.Item(&it, &rec) {
-			return it, nil
-		}
-		// Unreachable in practice: every kind the decoder can yield converts.
-		// The loop stays so that a kind added to the wire records without a
-		// mapping here is skipped rather than returned as a zero Item.
-	}
-}
+func (x *RunReader) Next() (model.Item, error) { return x.shared.Next() }
