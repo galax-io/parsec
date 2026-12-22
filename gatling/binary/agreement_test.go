@@ -12,8 +12,8 @@ import (
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/binary"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 	"github.com/galax-io/parsec/gatling/text"
-	"github.com/galax-io/parsec/internal/wire"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -265,7 +265,7 @@ func TestCodecsGateBeforeTheRestOfTheRunRecord(t *testing.T) {
 
 // The version warning a user reads is prose, and it was written out twice — once
 // in each codec's NewRunReader — until the v0.1.0 work folded both into
-// internal/wire. The wording is proven there, once, by
+// gatling/internal/wire. The wording is proven there, once, by
 // TestWarningsBuildsOneReasonForEveryCodec; what is proven here is the wiring:
 // that both codecs route their own supported range through that one builder, so a
 // consumer cannot tell from the sentence which format was opened.

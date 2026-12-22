@@ -2,10 +2,9 @@ package binary
 
 import (
 	"io"
-	"slices"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/wire"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -19,7 +18,7 @@ import (
 // It produces the same values the text codec produces for an equivalent run. A
 // report written against the model cannot tell which format it was reading, and
 // that is the point of the milestone rather than a coincidence: the conversion
-// is one function in internal/wire that both codecs call.
+// is one function in gatling/internal/wire that both codecs call.
 //
 // A value may be used by one goroutine at a time. Every call mutates state the
 // reader does not synchronise, and the text codec interns the names a log
@@ -28,8 +27,7 @@ import (
 // which is a runtime throw recover cannot catch. Give each goroutine its own
 // reader over its own stream.
 type RunReader struct {
-	rd  *Reader
-	run model.Run
+	shared wire.RunReader
 }
 
 // NewRunReader reads the run record and gates on the version it names, failing
@@ -42,10 +40,7 @@ func NewRunReader(r io.Reader, opts ...gatling.Option) (*RunReader, error) {
 
 	oldest, newest := SupportedVersions()
 
-	return &RunReader{
-		rd:  rd,
-		run: wire.NewRun(rd.Header(), Capabilities(), wire.Warnings(rd.Warnings(), oldest, newest), rd.Assertions()),
-	}, nil
+	return &RunReader{shared: wire.NewRunReader(rd, Capabilities(), oldest, newest)}, nil
 }
 
 // Run is everything about the run that does not grow with its length: what the
@@ -54,13 +49,7 @@ func NewRunReader(r io.Reader, opts ...gatling.Option) (*RunReader, error) {
 //
 // The slices are the caller's own — mutating them cannot disturb another caller
 // or this reader, which is the same promise gatling/text makes.
-func (x *RunReader) Run() model.Run {
-	run := x.run
-	run.Warnings = slices.Clone(x.run.Warnings)
-	run.Assertions = slices.Clone(x.run.Assertions)
-
-	return run
-}
+func (x *RunReader) Run() model.Run { return x.shared.Run() }
 
 // Next returns the next item of the run, or [io.EOF] at the end.
 //
@@ -69,16 +58,4 @@ func (x *RunReader) Run() model.Run {
 // anything else says the read failed and that they are not a result. The
 // returned item's Groups slice is only valid until the next call — copy it to
 // keep it, for the reason [Reader.Next] gives.
-func (x *RunReader) Next() (model.Item, error) {
-	for {
-		rec, err := x.rd.Next()
-		if err != nil {
-			return model.Item{}, err
-		}
-
-		var it model.Item
-		if wire.Item(&it, &rec) {
-			return it, nil
-		}
-	}
-}
+func (x *RunReader) Next() (model.Item, error) { return x.shared.Next() }

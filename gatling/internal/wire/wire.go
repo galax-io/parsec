@@ -1,10 +1,12 @@
-// Package wire converts a Gatling wire record into the canonical model.
+// Package wire reads Gatling wire records as canonical results: it converts a
+// record into the model, and holds the [RunReader] the codecs read a run
+// through.
 //
-// It is one function of one input, shared by the codecs rather than written
-// twice. The mapping is a property of the records, not of the format they were
-// read from: two copies could disagree about what a record means while both
-// looked correct, and a report written against the model would then depend on
-// which log the numbers came from.
+// Both are shared by the codecs rather than written twice. The mapping is a
+// property of the records, not of the format they were read from: two copies
+// could disagree about what a record means while both looked correct, and a
+// report written against the model would then depend on which log the numbers
+// came from.
 //
 // It is internal because it has never belonged to the public API. A consumer
 // asks a RunReader for model values; how a record becomes one is this module's
@@ -64,11 +66,11 @@ func Warnings(ws []gatling.Warning, oldest, newest gatling.Version) []model.Warn
 // identity, the tool and version, what the source can and cannot record, any
 // version warning, and the opaque assertion payloads.
 //
-// Both codecs call it, so a run header cannot mean one thing read from a text
-// log and another read from a binary one. What differs between them is the
-// capability set, which each codec declares for itself and passes in — #58 and
-// #77 both leave those separate deliberately, because the two sets are asserted
-// equal by a test and may legitimately diverge later.
+// [NewRunReader] calls it for both codecs, so a run header cannot mean one thing
+// read from a text log and another read from a binary one. What differs between
+// them is the capability set, which each codec declares for itself and passes
+// in — #58 and #77 both leave those separate deliberately, because the two sets
+// are asserted equal by a test and may legitimately diverge later.
 //
 // Gatling's run identifier is the simulation's, so every run of one simulation
 // carries the same string and [model.Run].Start is what tells two apart. The

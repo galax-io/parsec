@@ -28,7 +28,7 @@ type runReader interface {
 // and requires both to produce a report of the same shape.
 //
 // It is the milestone's central claim, and the reason the record-to-model
-// conversion lives in internal/wire rather than twice.
+// conversion lives in gatling/internal/wire rather than twice.
 func TestOneReportRendersBothFormats(t *testing.T) {
 	t.Parallel()
 

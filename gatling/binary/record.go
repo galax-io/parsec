@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/wire"
+	"github.com/galax-io/parsec/gatling/internal/wire"
 )
 
 // The record kinds the format writes, as the first byte of every record. They
