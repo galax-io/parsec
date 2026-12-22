@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"testing"
 
 	"github.com/galax-io/parsec/gatling/binary"
+	"github.com/galax-io/parsec/internal/source"
 )
 
 // TestSourceFailureBetweenRecordsIsExact pins what a caller is told when the
@@ -17,15 +19,15 @@ func TestSourceFailureBetweenRecordsIsExact(t *testing.T) {
 
 	log := minimal("3.15.1")
 	broken := errors.New("transport closed")
-	at := fmt.Sprintf("gatling: byte %d: reading the next record: ", len(log))
+	at := fmt.Sprintf("gatling: byte %d: reading the next record", len(log))
 
 	tests := []struct {
 		name    string
 		cause   error
 		message string
 	}{
-		{"a plain failure", broken, at + "transport closed"},
-		{"a failure wrapping io.EOF", fmt.Errorf("%w: %w", broken, io.EOF), at + "transport closed: EOF"},
+		{"a plain failure", broken, at + ": transport closed"},
+		{"a failure wrapping io.EOF", fmt.Errorf("%w: %w", broken, io.EOF), at + ": transport closed: EOF"},
 	}
 
 	for _, tt := range tests {
@@ -40,6 +42,12 @@ func TestSourceFailureBetweenRecordsIsExact(t *testing.T) {
 			_, err = rd.Next()
 			if err == nil || err.Error() != tt.message {
 				t.Fatalf("Next = _, %v; want %q", err, tt.message)
+			}
+
+			// Compared whole and as returned: a wrapper that keeps the message is
+			// still another type to a caller.
+			if want := source.Failed(at, tt.cause); !reflect.DeepEqual(err, want) {
+				t.Fatalf("Next = _, %#v; want %#v", err, want)
 			}
 
 			if errors.Is(err, io.EOF) || !errors.Is(err, broken) {
