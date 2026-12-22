@@ -34,22 +34,19 @@ type Policy struct {
 // refuses that while reading the header, quoting what it found, because there
 // is no release to place against a range.
 func (p Policy) Apply(found Version, opts ...Option) (Verdict, Warning, error) {
-	// Resolved once, before the switch, so that an option's validity never
-	// depends on which branch a log happens to take.
+	// Resolved once, before the verdict is looked at, so that an option's
+	// validity never depends on which branch a log happens to take.
 	o := resolve(opts)
 
-	switch verdict := gate(found, p.Min, p.Max); verdict {
+	return p.applyVerdict(gate(found, p.Min, p.Max), found, o)
+}
+
+// applyVerdict returns what Apply returns for a log naming found once the gate
+// has given verdict.
+func (p Policy) applyVerdict(verdict Verdict, found Version, o readOptions) (Verdict, Warning, error) {
+	switch verdict {
 	case VerdictAccepted:
 		return verdict, Warning{}, nil
-
-	case VerdictRefused:
-		return verdict, Warning{}, &VersionError{
-			Found:   found.String(),
-			Version: found,
-			Parsed:  true,
-			Min:     p.Min,
-			Max:     p.Max,
-		}
 
 	case VerdictUnverified:
 		if o.strict {
@@ -58,12 +55,12 @@ func (p Policy) Apply(found Version, opts ...Option) (Verdict, Warning, error) {
 
 		return verdict, Warning{Version: found, Min: p.Min, Max: p.Max}, nil
 
-	case VerdictUnknown:
-	}
-
 	// gate never returns VerdictUnknown. If one ever reaches here the gate has
 	// not run, and a gate that has not run refuses: failing open would decode a
 	// log nothing has vouched for.
+	case VerdictRefused, VerdictUnknown:
+	}
+
 	return VerdictRefused, Warning{}, &VersionError{
 		Found:   found.String(),
 		Version: found,

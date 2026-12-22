@@ -255,9 +255,7 @@ func (r *Reader) finishPreamble(line []byte, shortLine, shortFields, surplusLine
 	isLenient := verdict == gatling.VerdictUnverified
 	if isLenient {
 		r.warnings = append(r.warnings, warning)
-	}
-
-	if !isLenient {
+	} else {
 		if n != runFields {
 			return nil, fieldCountError(r.sc.lineNo, kindRun, runFields, n)
 		}

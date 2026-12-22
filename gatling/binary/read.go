@@ -356,28 +356,27 @@ func (r *reader) grow(n int) {
 // atEnd reports whether the stream is exhausted, without consuming anything. It
 // is how the record loop tells a clean end from a truncated record: at the top
 // of a record there is nothing to read, and anywhere inside one there must be.
+//
+// Only io.EOF itself is the end, compared by identity and not with errors.Is. A
+// source that fails with an error merely wrapping io.EOF — a truncated
+// decompressor, a closed transport — would otherwise be read as the clean end of
+// the log, and a partial run reported as complete. gatling/simlog holds the same
+// rule for the same reason.
 func (r *reader) atEnd() (bool, error) {
 	_, err := r.src.Peek(1)
 
-	switch {
-	case err == nil:
+	switch err {
+	case nil:
 		return false, nil
-	case errors.Is(err, io.EOF) && err == io.EOF: //nolint:err113 // identity is the point; see below
+	case io.EOF:
 		return true, nil
 	default:
-		// Compared with == and not errors.Is. A source that fails with an error
-		// merely *wrapping* io.EOF — a truncated decompressor, a closed
-		// transport — would otherwise be read as the clean end of the log, and
-		// a partial run reported as complete. gatling/simlog holds the same
-		// rule for the same reason.
-		//
-		// bufio also reports a reader that keeps returning (0, nil) as
+		// bufio reports a reader that keeps returning (0, nil) as
 		// io.ErrNoProgress rather than spinning, and it surfaces here.
 		//
 		// Handed to sourceFailed rather than returned raw, so that a cause
-		// ending in io.EOF is stripped of its chain here too: returning it
-		// unchanged would leave errors.Is(err, io.EOF) true and put the caller
-		// back where this switch started.
+		// ending in io.EOF is stripped of its chain: returned unchanged it would
+		// leave errors.Is(err, io.EOF) true for a source that failed.
 		return false, r.sourceFailed(r.off, "the next record", err)
 	}
 }
