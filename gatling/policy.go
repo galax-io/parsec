@@ -34,11 +34,17 @@ type Policy struct {
 // refuses that while reading the header, quoting what it found, because there
 // is no release to place against a range.
 func (p Policy) Apply(found Version, opts ...Option) (Verdict, Warning, error) {
-	// Resolved once, before the switch, so that an option's validity never
-	// depends on which branch a log happens to take.
+	// Resolved once, before the verdict is looked at, so that an option's
+	// validity never depends on which branch a log happens to take.
 	o := resolve(opts)
 
-	switch verdict := gate(found, p.Min, p.Max); verdict {
+	return p.applyVerdict(gate(found, p.Min, p.Max), found, o)
+}
+
+// applyVerdict returns what Apply returns for a log naming found once the gate
+// has given verdict.
+func (p Policy) applyVerdict(verdict Verdict, found Version, o readOptions) (Verdict, Warning, error) {
+	switch verdict {
 	case VerdictAccepted:
 		return verdict, Warning{}, nil
 

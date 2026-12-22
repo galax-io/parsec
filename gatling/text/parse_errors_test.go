@@ -2,6 +2,7 @@ package text_test
 
 import (
 	"errors"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ const userLine = "USER\tCorpus recording\tSTART\t1788379356165\n"
 
 // recordError reads a log whose second event record is broken and returns the
 // error that record raises.
-func recordError(t *testing.T, header, record string) gatling.SyntaxError {
+func recordError(t *testing.T, header, record string) error {
 	t.Helper()
 
 	r, err := text.NewReader(strings.NewReader(header + userLine + record))
@@ -31,20 +32,28 @@ func recordError(t *testing.T, header, record string) gatling.SyntaxError {
 
 	_, err = r.Next()
 
-	var syntaxErr *gatling.SyntaxError
-	if !errors.As(err, &syntaxErr) {
-		t.Fatalf("Next = _, %v; want a *gatling.SyntaxError", err)
-	}
-
-	return *syntaxErr
+	return err
 }
 
-func checkRecordError(t *testing.T, got gatling.SyntaxError, expected, found string) {
+// checkFieldError holds err to what a reader returns about a field it cannot
+// read: a *gatling.SyntaxError itself, with nothing wrapped around it, saying
+// which line, what was expected there and what was found.
+func checkFieldError(t *testing.T, err error, line int, expected, found string) {
 	t.Helper()
 
-	want := gatling.SyntaxError{Format: gatling.FormatText, Line: 3, Expected: expected, Found: found}
-	if got != want {
-		t.Fatalf("got %#v, want %#v", got, want)
+	var syntaxErr *gatling.SyntaxError
+	if !errors.As(err, &syntaxErr) || reflect.TypeOf(err) != reflect.TypeFor[*gatling.SyntaxError]() {
+		t.Fatalf("error = %v (%T), want a *gatling.SyntaxError itself", err, err)
+	}
+
+	want := gatling.SyntaxError{Format: gatling.FormatText, Line: line, Expected: expected, Found: found}
+	if *syntaxErr != want {
+		t.Fatalf("got %#v, want %#v", *syntaxErr, want)
+	}
+
+	message := "gatling: line " + strconv.Itoa(line) + ": expected " + expected + ", found " + found
+	if got := err.Error(); got != message {
+		t.Fatalf("Error() = %q, want %q", got, message)
 	}
 }
 
@@ -82,7 +91,7 @@ func TestFieldErrorTexts(t *testing.T) {
 			t.Run(p.name+b.suffix, func(t *testing.T) {
 				t.Parallel()
 
-				checkRecordError(t, recordError(t, headerLine, p.before+b.field+p.after), p.expected, b.found)
+				checkFieldError(t, recordError(t, headerLine, p.before+b.field+p.after), 3, p.expected, b.found)
 			})
 		}
 	}
@@ -92,18 +101,38 @@ func TestFieldErrorTexts(t *testing.T) {
 	t.Run("error timestamp, lenient", func(t *testing.T) {
 		t.Parallel()
 
-		got := recordError(t, aboveRangeHeader, "ERROR\tboom\tnope\textra\n")
+		err := recordError(t, aboveRangeHeader, "ERROR\tboom\tnope\textra\n")
 
-		checkRecordError(t, got, "an integer timestamp", `"extra"`)
+		checkFieldError(t, err, 3, "an integer timestamp", `"extra"`)
 	})
 
 	t.Run("long field", func(t *testing.T) {
 		t.Parallel()
 
-		got := recordError(t, headerLine, "USER\tBrowse\tSTART\t"+strings.Repeat("x", 100)+"\n")
+		err := recordError(t, headerLine, "USER\tBrowse\tSTART\t"+strings.Repeat("x", 100)+"\n")
 
-		checkRecordError(t, got, "an integer timestamp", `"`+strings.Repeat("x", 64)+`"`+"\u2026 (100 bytes)")
+		checkFieldError(t, err, 3, "an integer timestamp", `"`+strings.Repeat("x", 64)+`"`+"\u2026 (100 bytes)")
 	})
+}
+
+// Above the covered range a field may follow the timestamp of an error record.
+// A negative timestamp found there is an absent one, not an error.
+func TestLenientErrorRecordWithAnAbsentTimestamp(t *testing.T) {
+	t.Parallel()
+
+	r, err := text.NewReader(strings.NewReader(aboveRangeHeader + "ERROR\tboom\t-1\textra\n"))
+	if err != nil {
+		t.Fatalf("NewReader: %v", err)
+	}
+
+	got, err := r.Next()
+	if err != nil {
+		t.Fatalf("Next: %v", err)
+	}
+
+	if got.Kind != gatling.KindError || got.Message != "boom" || got.Timestamp != gatling.AbsentTimestamp {
+		t.Fatalf("Next = %+v, want an error record saying boom at gatling.AbsentTimestamp", got)
+	}
 }
 
 // TestRunStartErrorText pins what the reader says about a run start it refuses,
@@ -135,15 +164,7 @@ func TestRunStartErrorText(t *testing.T) {
 
 			_, err := text.NewReader(strings.NewReader(log(tt.start)))
 
-			var syntaxErr *gatling.SyntaxError
-			if !errors.As(err, &syntaxErr) {
-				t.Fatalf("NewReader = _, %v; want a *gatling.SyntaxError", err)
-			}
-
-			want := gatling.SyntaxError{Format: gatling.FormatText, Line: 2, Expected: expected, Found: tt.found}
-			if *syntaxErr != want {
-				t.Fatalf("got %#v, want %#v", *syntaxErr, want)
-			}
+			checkFieldError(t, err, 2, expected, tt.found)
 		})
 	}
 

@@ -29,20 +29,34 @@ func checkOneWarning(t *testing.T, r *text.Reader) {
 	}
 }
 
-// Inside the covered range the run record has an exact number of fields.
+// Inside the covered range the run record has an exact number of fields, and a
+// surplus one is reported ahead of a surplus field on an earlier assertion.
 func TestStrictPreambleRefusesASurplusRunField(t *testing.T) {
 	t.Parallel()
 
-	_, err := text.NewReader(strings.NewReader("ASSERTION\tpayload\n" + withSurplusField(headerLine)))
-
-	var syntaxErr *gatling.SyntaxError
-	if !errors.As(err, &syntaxErr) {
-		t.Fatalf("NewReader = _, %v; want a *gatling.SyntaxError", err)
+	tests := []struct {
+		name, assertion string
+	}{
+		{"surplus on the run record", "ASSERTION\tpayload\n"},
+		{"surplus on an earlier assertion too", "ASSERTION\tpayload\textra\n"},
 	}
 
-	want := gatling.SyntaxError{Format: gatling.FormatText, Line: 2, Expected: "RUN with 6 fields", Found: "7 fields"}
-	if *syntaxErr != want {
-		t.Fatalf("got %#v, want %#v", *syntaxErr, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := text.NewReader(strings.NewReader(tt.assertion + withSurplusField(headerLine)))
+
+			var syntaxErr *gatling.SyntaxError
+			if !errors.As(err, &syntaxErr) {
+				t.Fatalf("NewReader = _, %v; want a *gatling.SyntaxError", err)
+			}
+
+			want := gatling.SyntaxError{Format: gatling.FormatText, Line: 2, Expected: "RUN with 6 fields", Found: "7 fields"}
+			if *syntaxErr != want {
+				t.Fatalf("got %#v, want %#v", *syntaxErr, want)
+			}
+		})
 	}
 }
 
