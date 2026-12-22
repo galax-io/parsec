@@ -1,7 +1,6 @@
 package text_test
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -47,17 +46,17 @@ func TestStrictPreambleRefusesASurplusRunField(t *testing.T) {
 
 			_, err := text.NewReader(strings.NewReader(tt.assertion + withSurplusField(headerLine)))
 
-			var syntaxErr *gatling.SyntaxError
-			if !errors.As(err, &syntaxErr) {
-				t.Fatalf("NewReader = _, %v; want a *gatling.SyntaxError", err)
-			}
-
-			want := gatling.SyntaxError{Format: gatling.FormatText, Line: 2, Expected: "RUN with 6 fields", Found: "7 fields"}
-			if *syntaxErr != want {
-				t.Fatalf("got %#v, want %#v", *syntaxErr, want)
-			}
+			checkFieldError(t, err, 2, "RUN with 6 fields", "7 fields")
 		})
 	}
+}
+
+func TestStrictPreambleRefusesASurplusAssertionField(t *testing.T) {
+	t.Parallel()
+
+	_, err := text.NewReader(strings.NewReader("ASSERTION\tpayload\textra\n" + headerLine))
+
+	checkFieldError(t, err, 1, "ASSERTION with 2 fields", "3 fields")
 }
 
 // Above the covered range the field counts of the preamble are minimums.
