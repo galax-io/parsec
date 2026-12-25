@@ -520,16 +520,17 @@ type headerEnding struct {
 
 // headerEndings cuts and damages the header of a log of each format, past the
 // bytes that identify it.
+//
+// The damaged text header has a word where the run start, a number, belongs. The
+// damaged binary one has a negative length of the simulation class, which follows
+// the kind byte and the version: a length, six characters and an encoding marker.
 func headerEndings(t *testing.T) []headerEnding {
 	t.Helper()
 
 	textRaw, binaryRaw := corpusLog(t, "3.11.5"), corpusLog(t, "3.15.1")
 
-	// The run start is a number.
 	noStart := bytes.Replace(textRaw, []byte("\t1788379664977\t"), []byte("\tyesterday\t"), 1)
 
-	// The length of the simulation class is not negative. It follows the kind
-	// byte and the version: a length, six characters and an encoding marker.
 	const classLength = 1 + 4 + len("3.15.1") + 1
 
 	noClass := slices.Concat(binaryRaw[:classLength], []byte{0xFF, 0xFF, 0xFF, 0xFF}, binaryRaw[classLength+4:])
