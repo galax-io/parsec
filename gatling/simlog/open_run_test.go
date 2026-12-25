@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -199,13 +198,8 @@ func refusedLogs(t *testing.T) []refusal {
 	}
 
 	for _, header := range headerEndings(t) {
-		format := gatling.FormatText
-		if strings.HasPrefix(header.name, gatling.FormatBinary.String()) {
-			format = gatling.FormatBinary
-		}
-
 		marked := func(err error) bool { return errors.Is(err, header.mark) }
-		refused = append(refused, refusal{header.name + " in the header", whole(header.log), nil, format, marked})
+		refused = append(refused, refusal{header.name + " in the header", whole(header.log), nil, header.format, marked})
 	}
 
 	return refused
@@ -225,7 +219,8 @@ func brokenSources(t *testing.T) []refusal {
 		"a plain failure":           errStream,
 		"io.ErrUnexpectedEOF":       io.ErrUnexpectedEOF,
 		"a failure wrapping io.EOF": fmt.Errorf("upload aborted: %w", io.EOF),
-		"a failure wrapping a mark": fmt.Errorf("upload aborted: %w", model.ErrTruncated),
+		"a failure wrapping a cut":  fmt.Errorf("upload aborted: %w", model.ErrTruncated),
+		"a failure wrapping damage": fmt.Errorf("upload aborted: %w", model.ErrDamaged),
 	}
 
 	var out []refusal
@@ -233,7 +228,8 @@ func brokenSources(t *testing.T) []refusal {
 	for format, raw := range logs {
 		for name, cause := range causes {
 			failed := func(err error) bool {
-				return errors.Is(err, cause) && !errors.Is(err, io.EOF) && !errors.Is(err, model.ErrTruncated)
+				return errors.Is(err, cause) &&
+					!errors.Is(err, io.EOF) && !errors.Is(err, model.ErrTruncated) && !errors.Is(err, model.ErrDamaged)
 			}
 			brokenAfter := func(n int) func() io.Reader {
 				return func() io.Reader { return io.MultiReader(bytes.NewReader(raw[:n]), iotest.ErrReader(cause)) }

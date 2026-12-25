@@ -116,6 +116,9 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 			t.Cleanup(func() { codecs[i] = row })
 
 			_, want := NewReader(bytes.NewReader(raw))
+			if want == nil {
+				t.Fatal("NewReader accepted the log; want a refusal to compare against")
+			}
 
 			rd, format, err := OpenRun(bytes.NewReader(raw))
 			if rd != nil || format != row.format || !reflect.DeepEqual(err, want) {
