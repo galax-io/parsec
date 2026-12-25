@@ -180,9 +180,14 @@ Galaxio backend and the sidecar at once, usually long after the release that cau
   convention is named in the plan and applied consistently in the PR that introduces it.
 - The complexity limits in `.golangci.yml` (function length, cyclomatic complexity,
   nesting depth) are ceilings, not targets.
-- Comments MUST be used strictly for documentation (public API docs, docstrings, generated or
-  contract documentation), and say why, not what. They MUST NEVER explain hacks, workarounds,
-  or unclear code — fix the underlying code or design instead.
+- **Documentation-only comments:** Code comments MUST be used strictly for documentation
+  attached to packages or declarations (public API docs, docstrings, generated or contract
+  documentation) and mandatory tool directives (`// Deprecated:`, `//nolint:` with reason,
+  `//go:`, `# shellcheck disable=`, action SHA version pins, or compiler-warning suppressions).
+  Explanatory comments inside function, method, or test bodies — whether explaining what or
+  why, or excusing hacks, workarounds, or unclear code — are FORBIDDEN: fix the underlying
+  code or design so it is self-explanatory. Where code you change holds such a comment, remove
+  it and rework the code it excuses.
 - `golangci-lint` runs with `.golangci.yml` over every build configuration.
 - This module is a library of packages, not a service.
 - A `main` package lives with the thing it serves: the corpus stub sits under
@@ -225,4 +230,4 @@ first time.
 - A plan's Constitution Check names only the principles the change touches. Each FAIL needs a
   Complexity Tracking row naming the simpler alternative that was rejected.
 
-**Version**: 3.0.0 | **Ratified**: 2026-09-02 | **Last Amended**: 2026-12-13
+**Version**: 3.1.0 | **Ratified**: 2026-09-02 | **Last Amended**: 2026-12-25
