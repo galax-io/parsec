@@ -23,8 +23,6 @@ func ExampleNewRunReader() {
 
 	rd, err := simlog.NewRunReader(f)
 	if err != nil {
-		// A binary log lands here today: the format is recognised and named,
-		// rather than failing as a syntax error on line 1.
 		panic(err)
 	}
 
@@ -67,12 +65,6 @@ func ExampleNewRunReader() {
 // Report what this module reads, without hard-coding a version anywhere.
 func ExampleSupported() {
 	for _, s := range simlog.Supported() {
-		if !s.Readable {
-			fmt.Printf("%s: known, no codec yet\n", s.Format)
-
-			continue
-		}
-
 		fmt.Printf("%s: %s through %s\n", s.Format, s.Oldest, s.Newest)
 	}
 

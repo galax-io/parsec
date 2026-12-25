@@ -252,13 +252,11 @@ func (e *UnverifiedError) Error() string {
 // it is not a *SyntaxError. A caller can tell a user that the file is fine and
 // this reader is the wrong one, which is a different message from either.
 //
-// Two things produce it. A codec handed the other format's log returns one
-// naming the format it found, so a consumer with a mixed archive does not
-// quarantine every log of the other format as damaged; use
+// One thing produces it: a codec handed the other format's log. It names the
+// format it found, so a consumer with a mixed archive does not quarantine every
+// log of the other format as damaged; use
 // [github.com/galax-io/parsec/gatling/simlog] to open a log without being told
-// which Gatling wrote it. And a format this module knows of but has no codec for
-// would return one from simlog itself — no input reaches that today, since both
-// formats Gatling writes have a codec.
+// which Gatling wrote it.
 //
 // The type is part of the v0.1.0 contract. It was a candidate for removal while
 // nothing produced one; the wrong-codec case is what decides it, because
@@ -272,14 +270,13 @@ type UnsupportedFormatError struct {
 	//
 	// They are returned because reading them consumed them: a caller holding a
 	// stream it cannot rewind — a pipe, a response body, an archive entry —
-	// needs them back to spool the log aside for a later version of this module.
-	// Without them the file it writes is missing its own header.
+	// needs them back to hand the whole log to a reader that decodes it. Without
+	// them what it passes on is missing its own header.
 	Head []byte
 }
 
 // Error names the format found and says plainly that the reader in hand does
-// not decode it. It is worded for both producers: the codec handed the other
-// format's log, and a format this module has no codec for at all.
+// not decode it.
 func (e *UnsupportedFormatError) Error() string {
 	return fmt.Sprintf("gatling: %s simulation.log: this reader does not decode it", e.Format)
 }
