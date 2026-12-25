@@ -1,6 +1,7 @@
 package simlog
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -67,6 +68,7 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 	}{
 		{"NewReader", func(r io.Reader) (bool, error) { rd, err := NewReader(r); return rd != nil, err }},
 		{"NewRunReader", func(r io.Reader) (bool, error) { rd, err := NewRunReader(r); return rd != nil, err }},
+		{"OpenRun", func(r io.Reader) (bool, error) { rd, _, err := OpenRun(r); return rd != nil, err }},
 	}
 
 	for i, row := range codecs {
@@ -103,5 +105,20 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run(row.format.String()+"/OpenRun names the format", func(t *testing.T) {
+			raw, err := os.ReadFile(logs[row.format])
+			if err != nil {
+				t.Fatalf("reading a %s log: %v", row.format, err)
+			}
+
+			codecs[i] = codec{}
+
+			t.Cleanup(func() { codecs[i] = row })
+
+			if _, got, _ := OpenRun(bytes.NewReader(raw)); got != row.format {
+				t.Errorf("OpenRun = _, %v, _; the log was identified as %v", got, row.format)
+			}
+		})
 	}
 }

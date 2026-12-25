@@ -240,6 +240,15 @@ func TestNoTypedNilOnAnyErrorPath(t *testing.T) {
 			if run != nil {
 				t.Fatalf("NewRunReader returned a non-nil reader (%T) beside an error", run)
 			}
+
+			opened, err := openRun(tc.reader(), tc.opts...)
+			if err == nil {
+				t.Fatal("want a refusal from OpenRun, got none")
+			}
+
+			if opened != nil {
+				t.Fatalf("OpenRun returned a non-nil reader (%T) beside an error", opened)
+			}
 		})
 	}
 }
@@ -371,6 +380,7 @@ func TestASourceFailureIsNeverTheEndOfTheLog(t *testing.T) {
 	}{
 		{"simlog.NewReader", func(r io.Reader) error { _, err := simlog.NewReader(r); return err }},
 		{"simlog.NewRunReader", func(r io.Reader) error { _, err := simlog.NewRunReader(r); return err }},
+		{"simlog.OpenRun", func(r io.Reader) error { _, err := openRun(r); return err }},
 		{"binary.NewReader", func(r io.Reader) error { _, err := binary.NewReader(r); return err }},
 		{"binary.NewRunReader", func(r io.Reader) error { _, err := binary.NewRunReader(r); return err }},
 		{"text.NewReader", func(r io.Reader) error { _, err := text.NewReader(r); return err }},
@@ -458,11 +468,12 @@ func TestBinaryIsReadByBothConstructors(t *testing.T) {
 }
 
 // simlogConstructors opens a stream through each of this package's
-// constructors, for the tests that hold both to one answer.
+// constructors, for the tests that hold them to one answer.
 func simlogConstructors() map[string]func(io.Reader) error {
 	return map[string]func(io.Reader) error{
 		"NewReader":    func(r io.Reader) error { _, err := simlog.NewReader(r); return err },
 		"NewRunReader": func(r io.Reader) error { _, err := simlog.NewRunReader(r); return err },
+		"OpenRun":      func(r io.Reader) error { _, err := openRun(r); return err },
 	}
 }
 

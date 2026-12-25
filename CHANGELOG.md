@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `model.ErrTruncated` and `model.ErrDamaged`: how a read ended, tested with `errors.Is` and without
   naming a tool. `*gatling.TruncationError` matches the first and `*gatling.SyntaxError` the second;
   both types stay and carry the details. A failure of the source matches neither.
+- `simlog.OpenRun`: `simlog.NewRunReader` that also returns the log's `gatling.Format`, so a consumer
+  that reports the format no longer detects it a second time. Beside an error the format is
+  `gatling.FormatUnknown` until the log has been identified, and the log's own format after that.
 
 ### Deprecated
 

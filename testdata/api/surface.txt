@@ -252,13 +252,14 @@
     method RunReader.Run
     type Reader
     type RunReader
-## gatling/simlog  (16)
+## gatling/simlog  (17)
     field Support.Format
     field Support.Newest
     field Support.Oldest
     field Support.Readable
     func NewReader
     func NewRunReader
+    func OpenRun
     func Supported
     imethod RecordReader.Assertions
     imethod RecordReader.Header
@@ -286,4 +287,4 @@
     type Location
     type NotFoundError
     var ErrNoPath
-TOTAL 282
+TOTAL 283

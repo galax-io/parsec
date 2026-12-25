@@ -11,7 +11,7 @@ Per-identifier documentation is published via godoc at [pkg.go.dev/github.com/ga
 | `github.com/galax-io/parsec` | 0 | — | Module root overview and documentation tests | [root](https://pkg.go.dev/github.com/galax-io/parsec) |
 | `github.com/galax-io/parsec/model` | 116 | Standard library only | Canonical load-test result types and folding primitives | [model](https://pkg.go.dev/github.com/galax-io/parsec/model) |
 | `github.com/galax-io/parsec/gatling/run` | 16 | Standard library only; zero intra-module imports | Locating a Gatling run directory and `simulation.log` | [gatling/run](https://pkg.go.dev/github.com/galax-io/parsec/gatling/run) |
-| `github.com/galax-io/parsec/gatling/simlog` | 16 | Standard library + intra-module packages (`gatling`, `gatling/text`, `gatling/binary`, `model`) | Format-detecting entry point (`NewRunReader`, `NewReader`, `Supported`) | [gatling/simlog](https://pkg.go.dev/github.com/galax-io/parsec/gatling/simlog) |
+| `github.com/galax-io/parsec/gatling/simlog` | 17 | Standard library + intra-module packages (`gatling`, `gatling/text`, `gatling/binary`, `model`) | Format-detecting entry point (`NewRunReader`, `OpenRun`, `NewReader`, `Supported`) | [gatling/simlog](https://pkg.go.dev/github.com/galax-io/parsec/gatling/simlog) |
 | `github.com/galax-io/parsec/gatling` | 108 | Standard library + intra-module package (`model`) | Shared Gatling wire records, `Format` detection, `Version`, `Policy`, errors | [gatling](https://pkg.go.dev/github.com/galax-io/parsec/gatling) |
 | `github.com/galax-io/parsec/gatling/text` | 13 | Standard library + intra-module packages (`gatling`, `model`) | Gatling 3.11.5–3.12.0 tab-separated `simulation.log` decoder | [gatling/text](https://pkg.go.dev/github.com/galax-io/parsec/gatling/text) |
 | `github.com/galax-io/parsec/gatling/binary` | 13 | Standard library + intra-module packages (`gatling`, `model`) | Gatling 3.13.1–3.15.1 binary `simulation.log` decoder | [gatling/binary](https://pkg.go.dev/github.com/galax-io/parsec/gatling/binary) |
@@ -24,7 +24,7 @@ Per-identifier documentation is published via godoc at [pkg.go.dev/github.com/ga
 
 ## API stability contract
 
-All 282 exported identifiers across the six public subpackages listed in [testdata/api/surface.txt](../../testdata/api/surface.txt) are compatibility-governed. `v0.1.0` froze the first 275 of them:
+All 283 exported identifiers across the six public subpackages listed in [testdata/api/surface.txt](../../testdata/api/surface.txt) are compatibility-governed. `v0.1.0` froze the first 275 of them:
 
 - Changing an exported signature or observable behaviour, or adding a method to `model.RunReader`, `simlog.RecordReader` or `simlog.RunReader`, is a breaking change.
 - Below `v1.0.0`, breaking changes require a spec entry, a `CHANGELOG.md` entry under `[Unreleased]`, and a `MINOR` release; superseded identifiers remain functional behind a `// Deprecated:` comment for at least one `MINOR` release.
@@ -45,6 +45,8 @@ Every reader and interface (`model.RunReader`, `text.Reader`, `text.RunReader`, 
 ### Reading a run
 
 `model.RunReader` is what a consumer accepts: `Run() model.Run` and `Next() (model.Item, error)`, whichever tool recorded the run. `simlog.RunReader`, `text.RunReader` and `binary.RunReader` satisfy it without an adapter.
+
+`simlog.OpenRun` is `simlog.NewRunReader` that also returns the log's `gatling.Format`. Beside an error the format is `gatling.FormatUnknown` when the log was not identified, and the log's own format when it was identified and then refused.
 
 `model.RunReader` promises a complete `Run()` only once `Next` has returned an error, because a source may learn part of the description on the way. The Gatling readers promise more: their `Run()` is complete before the first item and does not change.
 

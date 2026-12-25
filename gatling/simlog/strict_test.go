@@ -14,7 +14,7 @@ import (
 )
 
 // A caller states its policy once and it has to survive every layer between
-// there and the gate. Four constructors, one option, one outcome.
+// there and the gate. Every constructor, one option, one outcome.
 func TestStrictReachesTheGateThroughEveryConstructor(t *testing.T) {
 	t.Parallel()
 
@@ -41,6 +41,11 @@ func TestStrictReachesTheGateThroughEveryConstructor(t *testing.T) {
 			},
 			"simlog.NewRunReader": func() error {
 				_, err := simlog.NewRunReader(strings.NewReader(textLog(aboveRange)), gatling.WithStrict())
+
+				return err
+			},
+			"simlog.OpenRun": func() error {
+				_, err := openRun(strings.NewReader(textLog(aboveRange)), gatling.WithStrict())
 
 				return err
 			},

@@ -130,6 +130,7 @@ func sourceFailures(t *testing.T, causes map[string]error) []sourceFailure {
 		constructors := maps.Clone(log.codec)
 		constructors["simlog.NewReader"] = func(r io.Reader) error { return lastError(simlog.NewReader(r)) }
 		constructors["simlog.NewRunReader"] = func(r io.Reader) error { return lastError(simlog.NewRunReader(r)) }
+		constructors["simlog.OpenRun"] = func(r io.Reader) error { return lastError(openRun(r)) }
 
 		for constructor, read := range constructors {
 			_, isCodec := log.codec[constructor]
