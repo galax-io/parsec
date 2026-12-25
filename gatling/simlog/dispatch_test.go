@@ -1,6 +1,7 @@
 package simlog
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"os"
@@ -103,5 +104,26 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 				}
 			})
 		}
+
+		t.Run(row.format.String()+"/OpenRun names the format", func(t *testing.T) {
+			raw, err := os.ReadFile(logs[row.format])
+			if err != nil {
+				t.Fatalf("reading a %s log: %v", row.format, err)
+			}
+
+			codecs[i] = codec{}
+
+			t.Cleanup(func() { codecs[i] = row })
+
+			_, want := NewReader(bytes.NewReader(raw))
+			if want == nil {
+				t.Fatal("NewReader accepted the log; want a refusal to compare against")
+			}
+
+			rd, format, err := OpenRun(bytes.NewReader(raw))
+			if rd != nil || format != row.format || !reflect.DeepEqual(err, want) {
+				t.Errorf("OpenRun = %v, %v, %v; want nil, %v, %v", rd, format, err, row.format, want)
+			}
+		})
 	}
 }

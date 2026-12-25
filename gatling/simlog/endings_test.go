@@ -130,6 +130,7 @@ func sourceFailures(t *testing.T, causes map[string]error) []sourceFailure {
 		constructors := maps.Clone(log.codec)
 		constructors["simlog.NewReader"] = func(r io.Reader) error { return lastError(simlog.NewReader(r)) }
 		constructors["simlog.NewRunReader"] = func(r io.Reader) error { return lastError(simlog.NewRunReader(r)) }
+		constructors["simlog.OpenRun"] = func(r io.Reader) error { return lastError(openRun(r)) }
 
 		for constructor, read := range constructors {
 			_, isCodec := log.codec[constructor]
@@ -511,32 +512,34 @@ func endedLogs(t *testing.T, path string) []endedLog {
 
 // headerEnding is a log that ends inside its run header.
 type headerEnding struct {
-	name string
-	log  []byte
-	mark error
+	name   string
+	format gatling.Format
+	log    []byte
+	mark   error
 }
 
 // headerEndings cuts and damages the header of a log of each format, past the
 // bytes that identify it.
+//
+// The damaged text header has a word where the run start, a number, belongs. The
+// damaged binary one has a negative length of the simulation class, which follows
+// the kind byte and the version: a length, six characters and an encoding marker.
 func headerEndings(t *testing.T) []headerEnding {
 	t.Helper()
 
 	textRaw, binaryRaw := corpusLog(t, "3.11.5"), corpusLog(t, "3.15.1")
 
-	// The run start is a number.
 	noStart := bytes.Replace(textRaw, []byte("\t1788379664977\t"), []byte("\tyesterday\t"), 1)
 
-	// The length of the simulation class is not negative. It follows the kind
-	// byte and the version: a length, six characters and an encoding marker.
 	const classLength = 1 + 4 + len("3.15.1") + 1
 
 	noClass := slices.Concat(binaryRaw[:classLength], []byte{0xFF, 0xFF, 0xFF, 0xFF}, binaryRaw[classLength+4:])
 
 	return []headerEnding{
-		{name: "text/" + truncation, log: textRaw[:bytes.Index(textRaw, []byte("RUN\t"))+10], mark: model.ErrTruncated},
-		{name: "text/" + damage, log: noStart, mark: model.ErrDamaged},
-		{name: "binary/" + truncation, log: binaryRaw[:20], mark: model.ErrTruncated},
-		{name: "binary/" + damage, log: noClass, mark: model.ErrDamaged},
+		{name: "text/" + truncation, format: gatling.FormatText, log: textRaw[:bytes.Index(textRaw, []byte("RUN\t"))+10], mark: model.ErrTruncated},
+		{name: "text/" + damage, format: gatling.FormatText, log: noStart, mark: model.ErrDamaged},
+		{name: "binary/" + truncation, format: gatling.FormatBinary, log: binaryRaw[:20], mark: model.ErrTruncated},
+		{name: "binary/" + damage, format: gatling.FormatBinary, log: noClass, mark: model.ErrDamaged},
 	}
 }
 

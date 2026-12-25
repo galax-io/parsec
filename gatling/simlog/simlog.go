@@ -215,16 +215,38 @@ func NewReader(r io.Reader, opts ...gatling.Option) (RecordReader, error) {
 // and a log cut short or damaged inside its header matches its own, with no
 // reader.
 func NewRunReader(r io.Reader, opts ...gatling.Option) (RunReader, error) {
+	rd, _, err := OpenRun(r, opts...)
+
+	return rd, err
+}
+
+// OpenRun is [NewRunReader] that also names the log's format, for a caller that
+// reports it: one call identifies the stream and opens it, so nothing is read
+// twice and r need not be seekable. It accepts the versions NewRunReader
+// accepts, those [Supported] lists; a newer one opens with a warning in the run
+// it reports, or is refused under [gatling.WithStrict].
+//
+// Check the error first. Beside an error the reader is nil, and the format says
+// how far opening got. It is [gatling.FormatUnknown] when the log was not
+// identified: the bytes are not a Gatling simulation.log, too few of them
+// arrived, or the source failed. It is the log's own format when the log was
+// identified and still did not open: its version is refused, its header is cut
+// short or damaged, or the source failed only then. The error is the one
+// NewRunReader returns for the same stream.
+func OpenRun(r io.Reader, opts ...gatling.Option) (RunReader, gatling.Format, error) {
 	c, stream, err := dispatch(r)
 	if err != nil {
-		return nil, err
+		return nil, c.format, err
 	}
 
-	return c.run(stream, opts...)
+	rd, err := c.run(stream, opts...)
+
+	return rd, c.format, err
 }
 
 // dispatch identifies the stream and finds the codec for it. It returns the
-// stream repositioned at byte 0.
+// stream repositioned at byte 0. Beside an error the codec carries the format
+// alone, as far as it was identified.
 func dispatch(r io.Reader) (codec, io.Reader, error) {
 	format, stream, err := identify(r)
 	if err != nil {
@@ -237,7 +259,7 @@ func dispatch(r io.Reader) (codec, io.Reader, error) {
 		}
 	}
 
-	return codec{}, nil, fmt.Errorf("gatling: internal error: simlog has no codec for the %s format; "+
+	return codec{format: format}, nil, fmt.Errorf("gatling: internal error: simlog has no codec for the %s format; "+
 		"this is a defect in parsec, not in the log", format)
 }
 
