@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/galax-io/parsec/gatling"
 )
@@ -217,5 +219,89 @@ func TestScannerUnterminatedLineOverLimit(t *testing.T) {
 	var syntaxErr *gatling.SyntaxError
 	if !errors.As(err, &syntaxErr) || syntaxErr.Line != 1 {
 		t.Fatalf("got %v, want a *gatling.SyntaxError at line 1", err)
+	}
+}
+
+// failsBeside delivers its bytes and its error from the same Read, which the
+// io.Reader contract allows.
+type failsBeside struct {
+	data []byte
+	err  error
+}
+
+func (r *failsBeside) Read(p []byte) (int, error) {
+	n := copy(p, r.data)
+
+	r.data = r.data[n:]
+	if len(r.data) > 0 {
+		return n, nil
+	}
+
+	return n, r.err
+}
+
+// bufio.ErrBufferFull is how the scanner's own buffer reports a line past the
+// ceiling, and a source may fail with the same value. The line is too long only
+// when the buffer really is full; otherwise the source failed, and blaming the
+// line would send a caller to inspect a log that is fine.
+func TestASourceFailureIsNotALongLine(t *testing.T) {
+	t.Parallel()
+
+	const (
+		// bufferSize is the longest line and the longest terminator together.
+		bufferSize = MaxLineLen + 2
+		reading    = "gatling: reading line 1: "
+	)
+
+	wrapped := fmt.Errorf("proxy: %w", bufio.ErrBufferFull)
+	after := func(n int, cause error) io.Reader {
+		return io.MultiReader(&repeatReader{b: 'x', left: n}, iotest.ErrReader(cause))
+	}
+	beside := func(n int, cause error) io.Reader {
+		return &failsBeside{data: bytes.Repeat([]byte("x"), n), err: cause}
+	}
+
+	tests := []struct {
+		name  string
+		in    io.Reader
+		cause error
+		// isLong says the line itself is past the ceiling.
+		isLong bool
+	}{
+		{name: "bare, after a short line", in: after(5, bufio.ErrBufferFull), cause: bufio.ErrBufferFull},
+		{name: "wrapped, after a short line", in: after(5, wrapped), cause: wrapped},
+		{name: "bare, one byte short of a full buffer", in: after(bufferSize-1, bufio.ErrBufferFull), cause: bufio.ErrBufferFull},
+		{name: "wrapped, one byte short of a full buffer", in: after(bufferSize-1, wrapped), cause: wrapped},
+		{name: "bare, beside the bytes that fill the buffer", in: beside(bufferSize, bufio.ErrBufferFull), cause: bufio.ErrBufferFull, isLong: true},
+		{name: "wrapped, beside the bytes that fill the buffer", in: beside(bufferSize, wrapped), cause: wrapped},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := newScanner(tt.in).next()
+
+			var syntaxErr *gatling.SyntaxError
+			if errors.As(err, &syntaxErr) != tt.isLong {
+				t.Fatalf("next() = _, _, %v; a line past the ceiling: %v", err, tt.isLong)
+			}
+
+			if tt.isLong {
+				if syntaxErr.Line != 1 || syntaxErr.Found != "a longer line" {
+					t.Fatalf("got %v, want line 1 found to be a longer line", err)
+				}
+
+				return
+			}
+
+			if !errors.Is(err, bufio.ErrBufferFull) {
+				t.Errorf("the cause is not reachable through the error: %v", err)
+			}
+
+			if got, want := err.Error(), reading+tt.cause.Error(); got != want {
+				t.Errorf("Error() = %q, want %q", got, want)
+			}
+		})
 	}
 }

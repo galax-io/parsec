@@ -105,7 +105,6 @@ import (
 	"os"
 	"slices"
 
-	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/run"
 	"github.com/galax-io/parsec/gatling/simlog"
 	"github.com/galax-io/parsec/model"
@@ -134,10 +133,24 @@ func main() {
 	for {
 		item, err := rd.Next()
 		if err != nil {
-			var cutShort *gatling.TruncationError
-			if !errors.Is(err, io.EOF) && !errors.As(err, &cutShort) {
-				panic(err)
+			// Ask the shared marks first. Either error also carries the details, the
+			// line or byte and how much was lost, in a *gatling.TruncationError or a
+			// *gatling.SyntaxError, which errors.As finds.
+			switch {
+			case errors.Is(err, io.EOF):
+				// The clean end of the log: the run is complete.
+			case errors.Is(err, model.ErrTruncated):
+				// The log was cut short, as a run killed mid-flight leaves it. The
+				// items already delivered are the ones it recorded; whether to use
+				// a run that did not finish is the caller's decision.
+			case errors.Is(err, model.ErrDamaged):
+				// Part of the log cannot be decoded: nothing delivered may be totalled.
+				panic(fmt.Errorf("damaged log: %w", err))
+			default:
+				// The source failed, which says nothing about the log.
+				panic(fmt.Errorf("reading the log: %w", err))
 			}
+
 			break
 		}
 
@@ -191,7 +204,9 @@ unknown host                                  ok=0 ko=6
 Проверка /ok                                  ok=6 ko=0
 ```
 
-Notice that `GET /ok` at the root and `outer / GET /ok` inside a group are distinct `Position` keys, and the comma inside `inner, with comma` is preserved intact.
+Notice how the loop learns why the read ended: it asks the marks every source shares, `io.EOF`, `model.ErrTruncated` and `model.ErrDamaged`, and never names Gatling. When we want the details, the line or byte and how much was lost, `errors.As` finds them in a `*gatling.TruncationError` or a `*gatling.SyntaxError`.
+
+Notice also that `GET /ok` at the root and `outer / GET /ok` inside a group are distinct `Position` keys, and the comma inside `inner, with comma` is preserved intact.
 
 ## Step 4: Track `Bounds` to compute mean throughput
 
@@ -209,7 +224,6 @@ import (
 	"os"
 	"slices"
 
-	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/run"
 	"github.com/galax-io/parsec/gatling/simlog"
 	"github.com/galax-io/parsec/model"
@@ -240,10 +254,24 @@ func main() {
 	for {
 		item, err := rd.Next()
 		if err != nil {
-			var cutShort *gatling.TruncationError
-			if !errors.Is(err, io.EOF) && !errors.As(err, &cutShort) {
-				panic(err)
+			// Ask the shared marks first. Either error also carries the details, the
+			// line or byte and how much was lost, in a *gatling.TruncationError or a
+			// *gatling.SyntaxError, which errors.As finds.
+			switch {
+			case errors.Is(err, io.EOF):
+				// The clean end of the log: the run is complete.
+			case errors.Is(err, model.ErrTruncated):
+				// The log was cut short, as a run killed mid-flight leaves it. The
+				// items already delivered are the ones it recorded; whether to use
+				// a run that did not finish is the caller's decision.
+			case errors.Is(err, model.ErrDamaged):
+				// Part of the log cannot be decoded: nothing delivered may be totalled.
+				panic(fmt.Errorf("damaged log: %w", err))
+			default:
+				// The source failed, which says nothing about the log.
+				panic(fmt.Errorf("reading the log: %w", err))
 			}
+
 			break
 		}
 

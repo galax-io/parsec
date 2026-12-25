@@ -2,10 +2,12 @@ package text_test
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/text"
@@ -165,5 +167,20 @@ func TestAShortAssertionLineIsJudgedAfterTheVersion(t *testing.T) {
 				t.Fatalf("NewReader = _, %v; want %s", err, tt.says)
 			}
 		})
+	}
+}
+
+// A source that fails after a short ASSERTION line does not excuse the line: it
+// was read whole and is damaged, and it is the earliest fault in the file.
+func TestAShortAssertionLineOutranksASourceFailure(t *testing.T) {
+	t.Parallel()
+
+	failing := iotest.ErrReader(errors.New("transport closed"))
+
+	_, err := text.NewReader(io.MultiReader(strings.NewReader("ASSERTION\n"), failing))
+
+	var se *gatling.SyntaxError
+	if !errors.As(err, &se) || se.Line != 1 {
+		t.Fatalf("NewReader = _, %v; want a *gatling.SyntaxError at line 1", err)
 	}
 }

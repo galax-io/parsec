@@ -3,10 +3,12 @@ package text
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/internal/source"
 )
 
 // MaxLineLen is the ceiling on one line, in bytes. A longer line fails the read
@@ -47,9 +49,22 @@ func (s *scanner) tooLong() error {
 	}
 }
 
+// sourceFailed reports a failure of the source while the line after the last one
+// returned was being read. The line is named, unless the cause holds a
+// *gatling.SyntaxError: that names a line of its own, and v0.1.0 reports it in
+// its own words.
+func (s *scanner) sourceFailed(err error) error {
+	if errors.As(err, new(*gatling.SyntaxError)) {
+		return source.Unmarked(err)
+	}
+
+	return source.Failed(fmt.Sprintf("gatling: reading line %d", s.lineNo+1), err)
+}
+
 // next returns the next line without its terminator and whether it had one. A
 // single '\r' before the '\n' is stripped. It returns io.EOF once the input is
-// exhausted and a *gatling.SyntaxError for a line longer than MaxLineLen.
+// exhausted, a *gatling.SyntaxError for a line longer than MaxLineLen, and what
+// sourceFailed makes of any other failure of the source.
 func (s *scanner) next() ([]byte, bool, error) {
 	data, err := s.r.ReadSlice('\n')
 
@@ -68,7 +83,11 @@ func (s *scanner) next() ([]byte, bool, error) {
 
 		return data, true, nil
 
-	case errors.Is(err, bufio.ErrBufferFull):
+	// Both conditions, because a source may fail with this very value. ReadSlice
+	// returns its own unwrapped and only with the buffer full, and a full buffer
+	// holds a line past the ceiling whoever returned the error. Anything short of
+	// that is the source's failure and says nothing about the line.
+	case err == bufio.ErrBufferFull && len(data) == s.r.Size(): //nolint:errorlint // deliberate: identity, not wrapping; see above
 		s.lineNo++
 
 		return nil, false, s.tooLong()
@@ -94,6 +113,6 @@ func (s *scanner) next() ([]byte, bool, error) {
 		return data, false, nil
 
 	default:
-		return nil, false, err
+		return nil, false, s.sourceFailed(err)
 	}
 }

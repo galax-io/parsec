@@ -19,8 +19,8 @@ Before reading items, pass the blocking `io.Reader` to `simlog.NewRunReader` (or
 rd, err := simlog.NewRunReader(tailReader)
 ```
 
-- If `tailReader` hit `io.EOF` before enough leading bytes arrived to identify the format (within the 10-byte detection window), `NewRunReader` returns `*gatling.FormatError` with `Short == true` (or `*gatling.TruncationError` if the format was identified before the header finished). Retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
-- If `NewRunReader` fails with a wrapped source error (not `io.EOF`), surface the transport/storage failure; do not treat it as an empty run.
+- If `tailReader` hit `io.EOF` before enough leading bytes arrived to identify the format (within the 10-byte detection window), `NewRunReader` returns `*gatling.FormatError` with `Short == true`. If the format was identified and the header had not finished, the error matches `model.ErrTruncated` instead, and there is no reader, so there is no beginning of a run to use. In either case, retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
+- If `NewRunReader` fails because the source failed, the error matches none of `io.EOF`, `model.ErrTruncated` and `model.ErrDamaged`, whatever your source's own error holds. Surface the transport/storage failure; do not treat it as an empty run.
 
 ## 3. Read on one goroutine and fan out results
 
@@ -30,12 +30,18 @@ Keep `rd.Next()` confined to a single dedicated reader goroutine, and publish sn
 for {
 	item, err := rd.Next()
 	if err != nil {
-		var cutShort *gatling.TruncationError
-		if errors.Is(err, io.EOF) || errors.As(err, &cutShort) {
-			// Handle clean completion (io.EOF) or mid-record writer termination (cutShort).
+		if errors.Is(err, io.EOF) {
+			break // Clean completion.
+		}
+		if errors.Is(err, model.ErrTruncated) {
+			// The writer was terminated mid-record. Decide whether your caller
+			// accepts a run that did not finish.
 			break
 		}
-		return err
+		if errors.Is(err, model.ErrDamaged) {
+			return fmt.Errorf("damaged log: %w", err) // Discard partial totals.
+		}
+		return fmt.Errorf("reading the log: %w", err) // The source failed: discard them too.
 	}
 
 	// Copy Groups before sending across goroutines or advancing Next().
@@ -49,6 +55,7 @@ for {
 }
 ```
 
+- Ask the marks with `errors.Is` before reaching for a type with `errors.As`. The `*gatling.TruncationError` and `*gatling.SyntaxError` an error holds give the details, the line or byte and how much was lost, but a source failure may hold one from another log.
 - Never call `rd.Next()` from two goroutines concurrently; doing so triggers an unrecoverable concurrent map read/write panic in the text decoder.
 - Keep `bounds.Extend(&item)` on the reader goroutine or pass immutable copies into your consumer aggregator.
 

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/galax-io/parsec/gatling"
 	"github.com/galax-io/parsec/gatling/simlog"
 	"github.com/galax-io/parsec/model"
 )
@@ -35,15 +34,22 @@ func ExampleNewRunReader() {
 	for {
 		item, err := rd.Next()
 		if err != nil {
-			// io.EOF is the clean end of the log. A *gatling.TruncationError
-			// says the log was cut short — a run killed mid-flight — and the
-			// items already delivered are the ones it recorded; whether to use
-			// a run that did not finish is the caller's decision, and this
-			// example keeps what it has. Any other error means the read failed,
-			// and nothing delivered may be totalled.
-			var cutShort *gatling.TruncationError
-			if !errors.Is(err, io.EOF) && !errors.As(err, &cutShort) {
-				panic(err)
+			// Ask the shared marks first. Either error also carries the details, the
+			// line or byte and how much was lost, in a *gatling.TruncationError or a
+			// *gatling.SyntaxError, which errors.As finds.
+			switch {
+			case errors.Is(err, io.EOF):
+				// The clean end of the log: the run is complete.
+			case errors.Is(err, model.ErrTruncated):
+				// The log was cut short, as a run killed mid-flight leaves it. The
+				// items already delivered are the ones it recorded; whether to use
+				// a run that did not finish is the caller's decision.
+			case errors.Is(err, model.ErrDamaged):
+				// Part of the log cannot be decoded: nothing delivered may be totalled.
+				panic(fmt.Errorf("damaged log: %w", err))
+			default:
+				// The source failed, which says nothing about the log.
+				panic(fmt.Errorf("reading the log: %w", err))
 			}
 
 			break

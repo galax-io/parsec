@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	"github.com/galax-io/parsec/gatling"
-	"github.com/galax-io/parsec/internal/source"
 )
 
 // Reader decodes a Gatling 3.11.5 or 3.12.0 text simulation.log from a stream.
@@ -148,8 +147,8 @@ func NewReader(r io.Reader, opts ...gatling.Option) (*Reader, error) {
 	}
 }
 
-// preambleError turns the end of input before a header into a syntax error and
-// gives any other read failure its line.
+// preambleError turns the end of input before a header into a syntax error. Any
+// other error of the scanner already says what failed and where.
 func (r *Reader) preambleError(err error) error {
 	// Identity, for the reason scanner.next gives: a source failing with an
 	// error that wraps io.EOF has not reached the end of anything, and blaming
@@ -159,7 +158,7 @@ func (r *Reader) preambleError(err error) error {
 		return &gatling.SyntaxError{Format: gatling.FormatText, Line: r.sc.lineNo, Expected: "a run header", Found: "end of input"}
 	}
 
-	return readError(r.sc.lineNo+1, err)
+	return err
 }
 
 // preambleFault is err, unless an assertion line before it had too few fields:
@@ -178,21 +177,6 @@ func preambleFault(err error, shortLine, shortFields int) error {
 // other fault in the preamble.
 func refusedVersion(err error) bool {
 	return errors.As(err, new(*gatling.VersionError)) || errors.As(err, new(*gatling.UnverifiedError))
-}
-
-// readError adds the line being read to an error from the underlying stream.
-// The scanner's own errors already carry their line and pass through untouched.
-func readError(lineNo int, err error) error {
-	var syntaxErr *gatling.SyntaxError
-	if errors.As(err, &syntaxErr) {
-		return err
-	}
-
-	// A cause whose chain holds io.EOF must not satisfy errors.Is(err, io.EOF):
-	// a caller whose loop breaks on the clean end of a log would read a broken
-	// source as a complete run. source.Failed hides io.EOF and keeps every other
-	// cause reachable; gatling/binary's sourceFailed does the same.
-	return source.Failed(fmt.Sprintf("gatling: reading line %d", lineNo), err)
 }
 
 // unterminated reports a line the writer never finished. That is not a damaged
@@ -306,17 +290,9 @@ func (r *Reader) Next() (gatling.Record, error) {
 		// otherwise deliver records after the end this call declared, and the
 		// two codecs behind simlog.RecordReader would disagree about a contract
 		// both of them state.
-		//
-		// Identity, for the reason scanner.next gives.
-		if err == io.EOF { //nolint:errorlint // deliberate: identity, not wrapping; see scanner.next
-			r.err = err
+		r.err = err
 
-			return gatling.Record{}, err
-		}
-
-		r.err = readError(r.sc.lineNo+1, err)
-
-		return gatling.Record{}, r.err
+		return gatling.Record{}, err
 	}
 
 	if !isTerminated {

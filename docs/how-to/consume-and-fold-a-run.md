@@ -70,16 +70,18 @@ var (
 for {
 	item, err := rd.Next()
 	if err != nil {
-		var cutShort *gatling.TruncationError
 		if errors.Is(err, io.EOF) {
 			break
 		}
-		if errors.As(err, &cutShort) {
+		if errors.Is(err, model.ErrTruncated) {
 			// Decide whether your caller accepts a run killed mid-flight.
-			// Items already delivered before cutShort are valid prefix records.
+			// Items already delivered before the cut are valid prefix records.
 			break
 		}
-		return err // Damaged log or broken I/O: discard partial totals.
+		if errors.Is(err, model.ErrDamaged) {
+			return fmt.Errorf("damaged log: %w", err) // Discard partial totals.
+		}
+		return fmt.Errorf("reading the log: %w", err) // The source failed: discard them too.
 	}
 
 	bounds.Extend(&item)
@@ -104,6 +106,8 @@ for {
 }
 ```
 
+- Ask the marks with `errors.Is` before anything else: they are the same for every tool, and a failure of the source matches none of them.
+- If you need the details, the line or byte and how much was lost, take them afterwards with `errors.As` from the `*gatling.TruncationError` or `*gatling.SyntaxError` the error holds. Never tell the ending by those types: a source failure may hold one from another log.
 - If you retain `item.Sample.Groups` or `item.Group.Groups` directly instead of calling `.Position()`, copy the slice (`slices.Clone`) before calling `Next()` again.
 - Never compute rates if `start, ok1 := bounds.Start()` or `end, ok2 := bounds.End()` returns `false`.
 - Compute rates, means, or percentiles (for example, sorting `b.durations` or feeding them to a histogram) in your consumer code using `end.Sub(start)` as the run span; `parsec` exports no statistics.

@@ -3,6 +3,8 @@ package gatling
 import (
 	"fmt"
 	"strconv"
+
+	"github.com/galax-io/parsec/model"
 )
 
 // SyntaxError ends a read: the position it names could not be decoded, and
@@ -58,6 +60,10 @@ func (e *SyntaxError) Error() string {
 
 	return fmt.Sprintf("gatling: line %d: expected %s, found %s", e.Line, e.Expected, e.Found)
 }
+
+// Is reports whether target is [model.ErrDamaged], the mark every tool's damage
+// answers to. A caller asks for it through errors.Is.
+func (e *SyntaxError) Is(target error) bool { return target == model.ErrDamaged }
 
 // TruncationError ends a read whose bytes ran out inside a record: the log was
 // cut short rather than damaged. Every record decoded before that point has
@@ -128,6 +134,11 @@ func (e *TruncationError) Error() string {
 	return fmt.Sprintf("gatling: line %d: the log is cut short: %d trailing bytes could not be decoded, and %s was still to come",
 		e.Line, e.Dropped, e.Expected)
 }
+
+// Is reports whether target is [model.ErrTruncated], the mark every tool's
+// truncation answers to. A caller asks for it through errors.Is; the error still
+// unwraps to nothing.
+func (e *TruncationError) Is(target error) bool { return target == model.ErrTruncated }
 
 // VersionError ends a read before any record is delivered: the log names a
 // version below the supported range, or names no release version at all.

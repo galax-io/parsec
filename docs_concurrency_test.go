@@ -20,6 +20,7 @@ func TestEveryReaderStatesTheConcurrencyRule(t *testing.T) {
 	t.Parallel()
 
 	surfaces := map[string][]string{
+		"model":          {"type RunReader"},
 		"gatling/text":   {"type Reader", "type RunReader"},
 		"gatling/binary": {"type Reader", "type RunReader"},
 		"gatling/simlog": {"type RecordReader", "type RunReader"},
