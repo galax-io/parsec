@@ -42,8 +42,9 @@
 //     boundary no reader could.
 //   - Memory held while waiting stays bounded and does not grow with the records
 //     already delivered.
-//   - A failure of the source is reported as a failure, including one that
-//     merely wraps io.EOF, and never as the end of the log.
+//   - A failure of the source is reported as a failure and never as an ending of
+//     the log: it matches none of [io.EOF], [model.ErrTruncated] and
+//     [model.ErrDamaged], even when the source's own error holds one of them.
 //
 // What the follower must do in return:
 //
@@ -63,7 +64,7 @@
 //     source would wedge a reader; it is caught and ended with io.ErrNoProgress
 //     rather than hung, but that is a backstop, not a supported mode.
 //   - Return io.EOF only when the follow is over. An io.EOF inside a record is a
-//     log cut short, and is reported as a *gatling.TruncationError.
+//     log cut short, and its error matches [model.ErrTruncated].
 //   - Make a blocked read returnable. The reader is inside Read; only the source
 //     can end that, so cancellation belongs to the follower.
 //   - Report a file that shrank or was replaced as an error. This package cannot

@@ -40,14 +40,18 @@ type RecordReader interface {
 	// version no recording covers; how many, and for what, is the codec's to
 	// say.
 	Warnings() []gatling.Warning
-	// Next returns the next record, or io.EOF at the end of the log.
+	// Next returns the next record, or [io.EOF] at the end of the log.
 	//
 	// Any other error ends the read: there is no next record after it, and the
-	// same error is returned on every later call. A *gatling.TruncationError
-	// says the log was cut short — the bytes ran out inside a record, which is
-	// how a killed run ends — and the records already delivered are what it
-	// recorded. Anything else says the read failed, and no total may be derived
-	// from what was delivered.
+	// same error is returned on every later call. One that matches
+	// [model.ErrTruncated] says the log was cut short — the bytes ran out inside
+	// a record, which is how a killed run ends — and the records already
+	// delivered are what it recorded. One that matches [model.ErrDamaged] says a
+	// record could not be decoded, and one that matches neither says the source
+	// failed, whatever the source's own error holds: in both cases no total may
+	// be derived from what was delivered. The *gatling.TruncationError and the
+	// *gatling.SyntaxError carry the details; ask errors.Is before reaching for
+	// either with errors.As.
 	//
 	// The returned record's Groups slice is only valid until the next call.
 	// Copy it to keep it; retaining it aliases a slice the codec refills in
@@ -59,6 +63,10 @@ type RecordReader interface {
 // RunReader yields canonical results: the same log as [RecordReader], decoded
 // into the model every source shares. [text.RunReader] and [binary.RunReader]
 // both satisfy it.
+//
+// Every value of it satisfies [model.RunReader], the interface a consumer
+// accepts to read any tool's run with one loop. This one promises more about
+// Run: it is complete before the first item and does not change.
 //
 // Its method set is frozen at v0.1.0 on both sides, for the reason
 // [RecordReader] gives.
@@ -72,15 +80,20 @@ type RecordReader interface {
 // either. Give each goroutine its own reader over its own stream.
 type RunReader interface {
 	// Run is everything about the run that does not grow with its length,
-	// including what the source cannot record and any version warning.
+	// including what the source cannot record and any version warning. It is
+	// complete before the first call to Next.
 	Run() model.Run
-	// Next returns the next item of the run, or io.EOF at the end.
+	// Next returns the next item of the run, or [io.EOF] at the end.
 	//
-	// Any other error ends the read. A *gatling.TruncationError says the log was
-	// cut short and that the items already delivered are the ones the run
-	// recorded; anything else says the read failed and that they are not a
-	// result. The returned item's Groups slice is only valid until the next
-	// call — copy it to keep it, for the reason [RecordReader.Next] gives.
+	// Any other error ends the read, and every later call returns it. One that
+	// matches [model.ErrTruncated] says the log was cut short and that the items
+	// already delivered are the ones the run recorded. One that matches
+	// [model.ErrDamaged] says the log could not be decoded, and one that matches
+	// neither says the source failed: in both cases the items are not a result.
+	// Where the details are is what [RecordReader.Next] says.
+	//
+	// The returned item's Groups slice is only valid until the next call — copy
+	// it to keep it, for the reason [RecordReader.Next] gives.
 	Next() (model.Item, error)
 }
 
@@ -164,7 +177,12 @@ var codecs = [...]codec{
 // constructors return for those same bytes. What is missing here is the format,
 // and until that is known there is no codec whose grammar a cut could be
 // described against. The two mean the same thing operationally — come back with
-// more bytes — so a follower that classifies endings must look for both.
+// more bytes — so a follower opening a log must look for both.
+//
+// A failure to open is not an ending of a read, and a refusal matches no mark.
+// A log cut short or damaged inside its header, once its format is known, does
+// match [model.ErrTruncated] or [model.ErrDamaged], and there is no reader. A
+// failure of the source matches neither, nor [io.EOF].
 //
 // It returns a *gatling.FormatError when r is not a Gatling simulation.log. The
 // version gate belongs to the codec and is applied once: a version below the
@@ -193,7 +211,9 @@ func NewReader(r io.Reader, opts ...gatling.Option) (RecordReader, error) {
 
 // NewRunReader is [NewReader] for canonical results: the same identification,
 // the same gate, the same accepted versions, [model.Item] values instead of
-// wire records.
+// wire records. It fails as NewReader does: a refusal to open matches no mark,
+// and a log cut short or damaged inside its header matches its own, with no
+// reader.
 func NewRunReader(r io.Reader, opts ...gatling.Option) (RunReader, error) {
 	c, stream, err := dispatch(r)
 	if err != nil {
@@ -263,9 +283,11 @@ func identify(r io.Reader) (gatling.Format, io.Reader, error) {
 // A cause whose chain holds io.EOF must not satisfy errors.Is(err, io.EOF): a
 // caller whose loop breaks on the clean end of a log — an ingest handler does —
 // would book a torn upload as an empty run, with nothing decoded yet to
-// contradict it. source.Failed hides io.EOF and keeps every other cause
-// reachable, as gatling/binary's sourceFailed and gatling/text's readError do,
-// and the package documentation promises it to a follower.
+// contradict it. Nor may it match model.ErrTruncated or model.ErrDamaged, which
+// would be a claim about this log. source.Failed hides those three and keeps
+// every other cause reachable, as gatling/binary's reader.sourceFailed and
+// gatling/text's scanner.sourceFailed do, and the package documentation promises
+// it to a follower.
 func sourceFailed(err error) error {
 	return source.Failed("gatling: reading the start of the stream", err)
 }

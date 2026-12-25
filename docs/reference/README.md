@@ -1,6 +1,6 @@
 # Reference
 
-Reference pages specify the contracts, wire formats, and capability matrices of `parsec`. Per-identifier Go signatures and doc comments live on [pkg.go.dev/github.com/galax-io/parsec](https://pkg.go.dev/github.com/galax-io/parsec) and in the frozen `v0.1.0` identifier list at [testdata/api/surface.txt](../../testdata/api/surface.txt).
+Reference pages specify the contracts, wire formats, and capability matrices of `parsec`. Per-identifier Go signatures and doc comments live on [pkg.go.dev/github.com/galax-io/parsec](https://pkg.go.dev/github.com/galax-io/parsec) and the exported identifiers are listed in [testdata/api/surface.txt](../../testdata/api/surface.txt).
 
 ## Public API and canonical model
 

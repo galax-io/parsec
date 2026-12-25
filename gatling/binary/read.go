@@ -212,8 +212,10 @@ func (r *reader) sourceFailed(at int64, expected string, err error) error {
 
 	// A cause whose chain holds io.EOF must not satisfy errors.Is(err, io.EOF):
 	// every caller whose loop breaks on the clean end of a log — including this
-	// module's own — would read a broken transport as a complete run.
-	// source.Failed hides io.EOF and keeps every other cause reachable.
+	// module's own — would read a broken transport as a complete run. Nor may one
+	// that holds model.ErrTruncated or model.ErrDamaged pass for a cut or for
+	// damage in this log. source.Failed hides those three and keeps every other
+	// cause reachable.
 	return source.Failed(fmt.Sprintf("gatling: byte %d: reading %s", at, expected), err)
 }
 

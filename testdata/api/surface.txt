@@ -1,4 +1,4 @@
-## model  (111)
+## model  (116)
     const FieldConnectTiming
     const FieldDNSTiming
     const FieldGroupCumulatedDuration
@@ -74,6 +74,8 @@
     func NewGroupPosition
     func NewSamplePosition
     func Some
+    imethod RunReader.Next
+    imethod RunReader.Run
     method Bounds.End
     method Bounds.Extend
     method Bounds.Start
@@ -106,11 +108,14 @@
     type PositionKind
     type Run
     type RunError
+    type RunReader
     type Sample
     type UserEvent
     type UserEventKind
     type Warning
-## gatling  (106)
+    var ErrDamaged
+    var ErrTruncated
+## gatling  (108)
     const AbsentTimestamp
     const DetectSize
     const EventEnd
@@ -192,7 +197,9 @@
     method Policy.Apply
     method Status.String
     method SyntaxError.Error
+    method SyntaxError.Is
     method TruncationError.Error
+    method TruncationError.Is
     method UnsupportedFormatError.Error
     method UnverifiedError.Error
     method Verdict.String
@@ -279,4 +286,4 @@
     type Location
     type NotFoundError
     var ErrNoPath
-TOTAL 275
+TOTAL 282

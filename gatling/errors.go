@@ -3,13 +3,27 @@ package gatling
 import (
 	"fmt"
 	"strconv"
+
+	"github.com/galax-io/parsec/model"
 )
 
 // SyntaxError ends a read: the position it names could not be decoded, and
 // nothing after it was read. There is no partial result beside it — records
 // delivered before it are not a result, and no total may be derived from them.
 //
-// One type serves both Gatling log formats. A caller catching a malformed log
+// It matches [model.ErrDamaged], the mark that says a run is damaged whichever
+// tool recorded it. Ask for the mark with errors.Is, and reach for this type
+// with errors.As afterwards, for the details: the position, what was expected
+// there and what was found. The order matters. A failure of the source matches
+// no mark, but it keeps its cause reachable, and that cause may hold a
+// SyntaxError that belongs to another log.
+//
+// A log damaged inside its header matches the mark when it is opened, and there
+// is no reader. A refusal to open is not an ending of a read and matches no
+// mark: that is a [FormatError], a [VersionError], an [UnverifiedError] or an
+// [UnsupportedFormatError].
+//
+// One type serves both Gatling log formats. A caller reporting a malformed log
 // wants one errors.As for either, and a decoder that gives up is the same event
 // whichever grammar it was reading; two types would make every consumer branch
 // on the format to ask the same question. Which position field is meaningful
@@ -59,10 +73,25 @@ func (e *SyntaxError) Error() string {
 	return fmt.Sprintf("gatling: line %d: expected %s, found %s", e.Line, e.Expected, e.Found)
 }
 
+// Is reports whether target is [model.ErrDamaged], the mark every tool's damage
+// answers to. A caller asks for it through errors.Is.
+func (e *SyntaxError) Is(target error) bool { return target == model.ErrDamaged }
+
 // TruncationError ends a read whose bytes ran out inside a record: the log was
 // cut short rather than damaged. Every record decoded before that point has
 // already been delivered, and each is exactly what a whole-file read of the same
 // prefix yields.
+//
+// It matches [model.ErrTruncated], the mark that says a run was cut short
+// whichever tool recorded it. Ask for the mark with errors.Is, and reach for
+// this type with errors.As afterwards, for the details: where the incomplete
+// record began and how much was lost. The order matters. A failure of the source
+// matches no mark, but it keeps its cause reachable, and that cause may hold a
+// TruncationError that belongs to another log.
+//
+// A log cut inside its header matches the mark when it is opened, and there is
+// no reader, so there is no beginning of a run to use. A refusal to open is not
+// an ending of a read and matches no mark, as [SyntaxError] says.
 //
 // It is what a run killed mid-flight leaves behind. Gatling writes the log
 // through a buffer flushed in blocks, so a test stopped by a signal, an OOM kill,
@@ -80,8 +109,7 @@ func (e *SyntaxError) Error() string {
 // It is deliberately neither io.EOF nor a wrapper around one, and it unwraps to
 // nothing. A caller written before this type existed breaks its loop on io.EOF
 // and treats every other error as a failed read, so it goes on doing exactly
-// what it does today and cannot mistake a killed run for a complete one. A
-// caller that wants the partial run reaches for this type with errors.As.
+// what it does today and cannot mistake a killed run for a complete one.
 //
 // Whether a run whose log was cut short may be used at all is the caller's to
 // decide. This module states the fact and derives nothing from it.
@@ -128,6 +156,11 @@ func (e *TruncationError) Error() string {
 	return fmt.Sprintf("gatling: line %d: the log is cut short: %d trailing bytes could not be decoded, and %s was still to come",
 		e.Line, e.Dropped, e.Expected)
 }
+
+// Is reports whether target is [model.ErrTruncated], the mark every tool's
+// truncation answers to. A caller asks for it through errors.Is; the error still
+// unwraps to nothing.
+func (e *TruncationError) Is(target error) bool { return target == model.ErrTruncated }
 
 // VersionError ends a read before any record is delivered: the log names a
 // version below the supported range, or names no release version at all.

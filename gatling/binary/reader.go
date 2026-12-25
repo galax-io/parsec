@@ -49,17 +49,20 @@ import (
 // larger than a few megabytes, which is the failure this documentation exists
 // to rule out.
 //
-// A read ends in one of three ways, and each ending is terminal — every later
-// Next returns the same value.
+// A read ends in one of four ways, and each ending is terminal — every later
+// Next returns the same value. Tell them apart with errors.Is.
 //
-//   - io.EOF is a clean end: the log ended at a record boundary and every record
-//     it held was delivered.
-//   - A *gatling.TruncationError is a log cut short: the bytes ran out inside a
-//     record, which is how a run killed mid-flight ends. Every record before the
-//     cut was delivered and is exactly what an intact log would have given.
-//   - Any other error is a failed read — a *gatling.SyntaxError naming the byte
-//     that could not be decoded, or a failure of the source. Nothing may be
+//   - Clean end: the error is [io.EOF]. The log ended at a record boundary and
+//     every record it held was delivered.
+//   - Truncation: the error matches [model.ErrTruncated]. The bytes ran out
+//     inside a record, which is how a run killed mid-flight ends. Every record
+//     before the cut was delivered and is exactly what an intact log would have
+//     given. The *gatling.TruncationError carries the details.
+//   - Damage: the error matches [model.ErrDamaged]. A record could not be
+//     decoded, and the *gatling.SyntaxError names the byte. Nothing may be
 //     derived from what was delivered.
+//   - Source failure: the error matches none of the three, whatever the source's
+//     own error holds. Nothing may be derived from what was delivered.
 //
 // The format carries no end marker, so a log cut exactly on a record boundary is
 // a shorter valid log and ends cleanly. Only something that can see the writer
@@ -97,6 +100,11 @@ type Reader struct {
 // rules before anything after it is decoded. A version above the range succeeds
 // and records a warning — or, under [gatling.WithStrict], fails with a
 // *gatling.UnverifiedError instead.
+//
+// A failure to open is not an ending of a read, and a refusal matches no mark.
+// A log cut short or damaged inside its run record does match
+// [model.ErrTruncated] or [model.ErrDamaged], and there is no reader. A failure
+// of the source matches neither, nor [io.EOF].
 //
 // The source may still be being written. A Read that blocks is a wait, not an
 // end, and a record split across reads is delivered once, when its last byte
@@ -171,10 +179,11 @@ func (r *Reader) Warnings() []gatling.Warning { return slices.Clone(r.warnings) 
 // Next returns the next record, or [io.EOF] at the end of the log.
 //
 // Any other error ends the read: there is no next record after it, and the same
-// error is returned on every later call. A *gatling.TruncationError says the log
-// was cut short and that the records already delivered are what it recorded;
-// anything else says the read failed and that they are not a result. See
-// [Reader] for the three endings in full.
+// error is returned on every later call. One that matches [model.ErrTruncated]
+// says the log was cut short and that the records already delivered are what it
+// recorded. One that matches [model.ErrDamaged] says a record could not be
+// decoded, and one that matches neither says the source failed: in both cases
+// the records are not a result. See [Reader] for the four endings in full.
 //
 // The returned record's Groups slice is backed by memory the reader reuses. It
 // is valid until the next call; copy it to keep it.

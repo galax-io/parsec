@@ -11,12 +11,12 @@
 // Either takes an io.Reader, walks the preamble to the run header, gates on the
 // version it names, then yields one value at a time in file order with memory
 // that does not grow with the log. The first line that cannot be decoded ends
-// the read with an error naming the line number, and nothing delivered before it
-// is a result. A log merely cut short — a run killed mid-flight, whose last line
-// was never terminated — is a different ending: it yields a
-// [github.com/galax-io/parsec/gatling.TruncationError], and the records before
-// the cut are what the run recorded. See [Reader] for the three endings a read
-// may have.
+// the read with an error that names the line number and matches
+// [model.ErrDamaged], and nothing delivered before it is a result. A log merely
+// cut short — a run killed mid-flight, whose last line was never terminated — is
+// a different ending: its error matches [model.ErrTruncated], and the records
+// before the cut are what the run recorded. A failure of the source matches
+// neither mark, nor [io.EOF]. See [Reader] for the four endings a read may have.
 //
 // This package is the shortcut for a log already known to be 3.11.5 through
 // 3.12.0. When the version is not known,

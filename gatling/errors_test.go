@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/model"
 )
 
 func mustContain(t *testing.T, msg string, wants ...string) {
@@ -154,4 +155,53 @@ func TestTruncationError(t *testing.T) {
 			t.Fatalf("errors.As does not recover the TruncationError from %v", wrapped)
 		}
 	})
+}
+
+// How a log ended is asked with errors.Is and one of three values. Each type
+// answers to its own and to no other, wherever a caller wrapped it, and a
+// refusal to open answers to none.
+func TestEveryEndingErrorMatchesOnlyItsMark(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		mark error
+	}{
+		{
+			name: "TruncationError of a text log", mark: model.ErrTruncated,
+			err: &gatling.TruncationError{Format: gatling.FormatText, Line: 7, Dropped: 12},
+		},
+		{
+			name: "TruncationError of a binary log", mark: model.ErrTruncated,
+			err: &gatling.TruncationError{Format: gatling.FormatBinary, Offset: 8, Dropped: 4},
+		},
+		{
+			name: "SyntaxError of a text log", mark: model.ErrDamaged,
+			err: &gatling.SyntaxError{Format: gatling.FormatText, Line: 7},
+		},
+		{
+			name: "SyntaxError of a binary log", mark: model.ErrDamaged,
+			err: &gatling.SyntaxError{Format: gatling.FormatBinary, Offset: 8},
+		},
+		{name: "FormatError", err: &gatling.FormatError{Head: []byte("PK")}},
+		{name: "FormatError of a short stream", err: &gatling.FormatError{Head: []byte("RU"), Short: true}},
+		{name: "VersionError", err: &gatling.VersionError{Found: "3.9.0", Version: v(3, 9, 0), Parsed: true}},
+		{name: "UnverifiedError", err: &gatling.UnverifiedError{Version: v(3, 16, 0)}},
+		{name: "UnsupportedFormatError", err: &gatling.UnsupportedFormatError{Format: gatling.FormatBinary}},
+	}
+
+	for _, tt := range tests {
+		for form, err := range map[string]error{"bare": tt.err, "wrapped": fmt.Errorf("read: %w", tt.err)} {
+			t.Run(tt.name+"/"+form, func(t *testing.T) {
+				t.Parallel()
+
+				for _, mark := range []error{io.EOF, model.ErrTruncated, model.ErrDamaged} {
+					if got, want := errors.Is(err, mark), mark == tt.mark; got != want { //nolint:errorlint // which mark is wanted, not what an error wraps
+						t.Errorf("errors.Is(err, %q) = %v, want %v", mark, got, want)
+					}
+				}
+			})
+		}
+	}
 }

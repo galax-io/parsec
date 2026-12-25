@@ -13,9 +13,14 @@
 // warning its version gate raised, and the opaque payloads the source wrote
 // once per declared requirement. Everything that grows — samples, group
 // traversals, virtual-user events and run-level errors alike — arrives as an
-// [Item] through the stream a source package hands back, one at a time. A run
-// large enough to matter is larger than the memory available to hold it, and a
-// consumer that needs all of one kind at once collects it and owns that memory.
+// [Item] through a [RunReader], one at a time. A run large enough to matter is
+// larger than the memory available to hold it, and a consumer that needs all of
+// one kind at once collects it and owns that memory.
+//
+// How the read ended is asked the same way for every source, with errors.Is:
+// [io.EOF] is the clean end, [ErrTruncated] a run cut short, [ErrDamaged] one
+// that cannot be decoded. An error that matches none of them is a failure of the
+// source and says nothing about the run.
 //
 // For a Gatling run the whole path is three calls:
 // [github.com/galax-io/parsec/gatling/run].Find locates the run,
