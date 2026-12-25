@@ -212,6 +212,10 @@ func TestASourceFailureCarriesNoEnding(t *testing.T) {
 	causes["bufio.ErrBufferFull"] = bufio.ErrBufferFull
 	causes["wrapping bufio.ErrBufferFull"] = fmt.Errorf("upload aborted: %w", bufio.ErrBufferFull)
 
+	for name, cause := range markedCauses() {
+		causes["bufio.ErrBufferFull and "+name] = fmt.Errorf("%w: %w", bufio.ErrBufferFull, cause)
+	}
+
 	for _, f := range sourceFailures(t, causes) {
 		t.Run(f.name, func(t *testing.T) {
 			t.Parallel()

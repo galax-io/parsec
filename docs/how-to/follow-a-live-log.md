@@ -19,7 +19,7 @@ Before reading items, pass the blocking `io.Reader` to `simlog.NewRunReader` (or
 rd, err := simlog.NewRunReader(tailReader)
 ```
 
-- If `tailReader` hit `io.EOF` before enough leading bytes arrived to identify the format (within the 10-byte detection window), `NewRunReader` returns `*gatling.FormatError` with `Short == true`. If the format was identified and the header had not finished, the error matches `model.ErrTruncated` instead, and there is no reader, so there is no beginning of a run to use. In either case, retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
+- If `tailReader` hit `io.EOF` before enough leading bytes arrived to identify the format (within the 10-byte detection window), `NewRunReader` returns `*gatling.FormatError` with `Short == true`. If the format was identified and the header had not finished, the error matches `model.ErrTruncated` instead, and there is no reader, so there is no beginning of a run to use. One case looks different: a text log that ends exactly after a complete `ASSERTION` line, before its `RUN` line, matches `model.ErrDamaged`, because nothing in it says that more was to come. In each of these cases, retry with more bytes if your source closed prematurely while starting up, or wait inside `Read` until bytes arrive so `NewRunReader` does not see `io.EOF` early.
 - If `NewRunReader` fails because the source failed, the error matches none of `io.EOF`, `model.ErrTruncated` and `model.ErrDamaged`, whatever your source's own error holds. Surface the transport/storage failure; do not treat it as an empty run.
 
 ## 3. Read on one goroutine and fan out results
