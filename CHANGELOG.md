@@ -5,10 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `model.RunReader`: one interface for reading a run, whichever tool recorded it. Every Gatling run
+  reader satisfies it as it is.
+- `model.ErrTruncated` and `model.ErrDamaged`: how a read ended, tested with `errors.Is` and without
+  naming a tool. `*gatling.TruncationError` matches the first and `*gatling.SyntaxError` the second;
+  both types stay and carry the details. A failure of the source matches neither.
+
 ### Deprecated
 
 - `simlog.Support.Readable`. It is always `true`: every entry `simlog.Supported` returns describes a
   format this module reads, so a check of it can be dropped. The field stays for now.
+
+### Fixed
+
+- `gatling/text` no longer reports a failure of the source as the clean end of the log when the
+  source's error holds both a `*gatling.SyntaxError` and `io.EOF`.
+- `gatling/text` no longer reports a failure of the source as a line that is too long when the
+  source's error holds `bufio.ErrBufferFull`. It is reported as any other failure of the source.
 
 ## [0.1.0] - 2026-09-13
 

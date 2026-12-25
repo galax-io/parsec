@@ -80,5 +80,5 @@ When multiple candidates match in `FoundByLastRun` or `FoundByNewest`, candidate
 
 `simlog.NewReader` and `simlog.NewRunReader` support a blocking `io.Reader` that streams a log still being written:
 
-- **Reader guarantees:** blocking `Read` waits rather than ending; records split across reads are delivered once upon completion; memory stays bounded; wrapped `io.EOF` source failures never report as clean `io.EOF`; a short stream inside the 10-byte detection window yields `*gatling.FormatError{Short: true}`.
+- **Reader guarantees:** blocking `Read` waits rather than ending; records split across reads are delivered once upon completion; memory stays bounded; a source failure never matches `io.EOF`, `model.ErrTruncated` or `model.ErrDamaged`, whatever the source's own error holds; a short stream inside the 10-byte detection window yields `*gatling.FormatError{Short: true}`.
 - **Caller obligations:** stream from byte `0`; call `Next()` from one goroutine at a time; block rather than spinning on `(0, nil)` (100 empty reads trigger `io.ErrNoProgress`); emit `io.EOF` only when following ends; handle cancellation and log truncation/replacement errors in the `io.Reader`.
