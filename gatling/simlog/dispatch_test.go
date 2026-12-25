@@ -68,7 +68,6 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 	}{
 		{"NewReader", func(r io.Reader) (bool, error) { rd, err := NewReader(r); return rd != nil, err }},
 		{"NewRunReader", func(r io.Reader) (bool, error) { rd, err := NewRunReader(r); return rd != nil, err }},
-		{"OpenRun", func(r io.Reader) (bool, error) { rd, _, err := OpenRun(r); return rd != nil, err }},
 	}
 
 	for i, row := range codecs {
@@ -116,8 +115,11 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 
 			t.Cleanup(func() { codecs[i] = row })
 
-			if rd, got, err := OpenRun(bytes.NewReader(raw)); rd != nil || got != row.format || err == nil {
-				t.Errorf("OpenRun = %v, %v, %v; want nil, %v and an error", rd, got, err, row.format)
+			_, want := NewReader(bytes.NewReader(raw))
+
+			rd, format, err := OpenRun(bytes.NewReader(raw))
+			if rd != nil || format != row.format || !reflect.DeepEqual(err, want) {
+				t.Errorf("OpenRun = %v, %v, %v; want nil, %v, %v", rd, format, err, row.format, want)
 			}
 		})
 	}

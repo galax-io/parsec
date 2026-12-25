@@ -84,10 +84,7 @@ func TestOpenRunNamesTheFormat(t *testing.T) {
 					t.Errorf("Run() = %+v; the codec reports %+v", rd.Run(), codec.Run())
 				}
 
-				got, want := items(t, rd), items(t, codec)
-				if len(got) == 0 || !reflect.DeepEqual(got, want) {
-					t.Errorf("read %d items that differ from the %d the codec yields", len(got), len(want))
-				}
+				assertSameItems(t, items(t, rd), items(t, codec))
 			})
 		}
 	}
@@ -120,7 +117,25 @@ func TestOpenRunWarnsAboutANewerVersion(t *testing.T) {
 			if got := rd.Run(); len(got.Warnings) != 1 || !reflect.DeepEqual(got, codec.Run()) {
 				t.Errorf("Run() = %+v; want the codec's, with one warning: %+v", got, codec.Run())
 			}
+
+			assertSameItems(t, items(t, rd), items(t, codec))
 		})
+	}
+}
+
+// assertSameItems fails at the first item that is not the codec's, and when
+// there is nothing to compare.
+func assertSameItems(t *testing.T, got, want []model.Item) {
+	t.Helper()
+
+	if len(got) == 0 || len(got) != len(want) {
+		t.Fatalf("read %d items; the codec yields %d", len(got), len(want))
+	}
+
+	for i := range want {
+		if !reflect.DeepEqual(got[i], want[i]) {
+			t.Fatalf("item %d = %+v; the codec yields %+v", i, got[i], want[i])
+		}
 	}
 }
 
@@ -149,6 +164,11 @@ func isA[E error](err error) bool {
 	return errors.As(err, new(E))
 }
 
+// isNoProgress reports whether an error comes from a source that stalled.
+func isNoProgress(err error) bool {
+	return errors.Is(err, io.ErrNoProgress)
+}
+
 // whole is a source that yields raw and ends.
 func whole(raw []byte) func() io.Reader {
 	return func() io.Reader { return bytes.NewReader(raw) }
@@ -161,29 +181,34 @@ func refusedLogs(t *testing.T) []refusal {
 	strict := []gatling.Option{gatling.WithStrict()}
 	newer := newerLogs(t)
 
-	textRaw, binaryRaw := []byte(textLog("3.12.0")), corpusLog(t, "3.15.1")
-	badLength := bytes.Clone(binaryRaw)
-	copy(badLength[1+4+len("3.15.1")+1:], "\xff\xff\xff\xff")
-
 	textOld, binaryOld := []byte(textLog("3.9.0")), withVersion(t, "3.15.1", "3.13.0")
 
-	return []refusal{
+	refused := []refusal{
 		{"a foreign file", whole([]byte("just some notes about the run\n")), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
 		{"an empty stream", whole(nil), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
 		{"a stream too short to tell", whole([]byte("RU")), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
+		{"a stalled stream", func() io.Reader { return stalledReader{} }, nil, gatling.FormatUnknown, isNoProgress},
 		{"text/below the range", whole(textOld), nil, gatling.FormatText, isA[*gatling.VersionError]},
 		{"text/below the range under strict", whole(textOld), strict, gatling.FormatText, isA[*gatling.VersionError]},
 		{"text/newer under strict", whole(newer[gatling.FormatText]), strict, gatling.FormatText, isA[*gatling.UnverifiedError]},
 		{"text/not a version", whole([]byte(textLog("3.x.0"))), nil, gatling.FormatText, isA[*gatling.VersionError]},
-		{"text/a header cut short", whole(textRaw[:20]), nil, gatling.FormatText, isA[*gatling.TruncationError]},
-		{"text/a damaged header", whole([]byte("RUN\tio.example.Sim\tsim\tnoon\t \t3.12.0\n")), nil, gatling.FormatText, isA[*gatling.SyntaxError]},
 		{"binary/below the range", whole(binaryOld), nil, gatling.FormatBinary, isA[*gatling.VersionError]},
 		{"binary/below the range under strict", whole(binaryOld), strict, gatling.FormatBinary, isA[*gatling.VersionError]},
 		{"binary/newer under strict", whole(newer[gatling.FormatBinary]), strict, gatling.FormatBinary, isA[*gatling.UnverifiedError]},
 		{"binary/not a version", whole(withVersion(t, "3.15.1", "3.15.x")), nil, gatling.FormatBinary, isA[*gatling.VersionError]},
-		{"binary/a header cut short", whole(binaryRaw[:20]), nil, gatling.FormatBinary, isA[*gatling.TruncationError]},
-		{"binary/a damaged header", whole(badLength), nil, gatling.FormatBinary, isA[*gatling.SyntaxError]},
 	}
+
+	for _, header := range headerEndings(t) {
+		format := gatling.FormatText
+		if strings.HasPrefix(header.name, gatling.FormatBinary.String()) {
+			format = gatling.FormatBinary
+		}
+
+		marked := func(err error) bool { return errors.Is(err, header.mark) }
+		refused = append(refused, refusal{header.name + " in the header", whole(header.log), nil, format, marked})
+	}
+
+	return refused
 }
 
 // brokenSources is a log of each format whose source fails on each side of the
@@ -207,7 +232,9 @@ func brokenSources(t *testing.T) []refusal {
 
 	for format, raw := range logs {
 		for name, cause := range causes {
-			failed := func(err error) bool { return strings.Contains(err.Error(), cause.Error()) }
+			failed := func(err error) bool {
+				return errors.Is(err, cause) && !errors.Is(err, io.EOF) && !errors.Is(err, model.ErrTruncated)
+			}
 			brokenAfter := func(n int) func() io.Reader {
 				return func() io.Reader { return io.MultiReader(bytes.NewReader(raw[:n]), iotest.ErrReader(cause)) }
 			}
@@ -229,8 +256,8 @@ func brokenSources(t *testing.T) []refusal {
 
 // Beside a refusal the format says whether the log was identified, which the
 // error does not: a source that broke early and one that broke inside the
-// header fail with the same cause. The error itself is the one NewReader
-// returns, which opens a log by its own path.
+// header fail with the same cause. The error itself is the one NewRunReader
+// returns, and NewReader, which opens a log by its own path.
 func TestOpenRunSaysHowFarARefusalGot(t *testing.T) {
 	t.Parallel()
 
@@ -257,6 +284,10 @@ func TestOpenRunSaysHowFarARefusalGot(t *testing.T) {
 
 			if _, want := simlog.NewReader(tt.stream(), tt.opts...); !reflect.DeepEqual(err, want) {
 				t.Errorf("err = %v (%T); NewReader refuses with %v (%T)", err, err, want, want)
+			}
+
+			if _, want := simlog.NewRunReader(tt.stream(), tt.opts...); !reflect.DeepEqual(err, want) {
+				t.Errorf("err = %v (%T); NewRunReader refuses with %v (%T)", err, err, want, want)
 			}
 		})
 	}
