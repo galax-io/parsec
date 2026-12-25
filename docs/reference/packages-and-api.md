@@ -46,7 +46,7 @@ Every reader and interface (`model.RunReader`, `text.Reader`, `text.RunReader`, 
 
 `model.RunReader` is what a consumer accepts: `Run() model.Run` and `Next() (model.Item, error)`, whichever tool recorded the run. `simlog.RunReader`, `text.RunReader` and `binary.RunReader` satisfy it without an adapter.
 
-`simlog.OpenRun` is `simlog.NewRunReader` that also returns the log's `gatling.Format`. Beside an error the format is `gatling.FormatUnknown` when the log was not identified, and the log's own format when it was identified and then refused.
+`simlog.OpenRun` is `simlog.NewRunReader` that also returns the log's `gatling.Format`. Beside any error the reader is `nil`, and the format is `gatling.FormatUnknown` until the log has been identified and the log's own format after that: for a version refusal, and also for a header that is cut short or damaged or a source that failed only then.
 
 `model.RunReader` promises a complete `Run()` only once `Next` has returned an error, because a source may learn part of the description on the way. The Gatling readers promise more: their `Run()` is complete before the first item and does not change.
 

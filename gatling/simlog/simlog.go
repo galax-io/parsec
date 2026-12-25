@@ -230,9 +230,9 @@ func NewRunReader(r io.Reader, opts ...gatling.Option) (RunReader, error) {
 // how far opening got. It is [gatling.FormatUnknown] when the log was not
 // identified: the bytes are not a Gatling simulation.log, too few of them
 // arrived, or the source failed. It is the log's own format when the log was
-// identified and then refused: for its version, for a header that is cut short
-// or damaged, or for a source that failed inside the header. The error is the
-// one NewRunReader returns for the same stream.
+// identified and still did not open: its version is refused, its header is cut
+// short or damaged, or the source failed only then. The error is the one
+// NewRunReader returns for the same stream.
 func OpenRun(r io.Reader, opts ...gatling.Option) (RunReader, gatling.Format, error) {
 	c, stream, err := dispatch(r)
 	if err != nil {

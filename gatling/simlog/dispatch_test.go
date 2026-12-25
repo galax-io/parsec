@@ -116,8 +116,8 @@ func TestAFormatMissingFromTheTableIsAnInternalError(t *testing.T) {
 
 			t.Cleanup(func() { codecs[i] = row })
 
-			if _, got, _ := OpenRun(bytes.NewReader(raw)); got != row.format {
-				t.Errorf("OpenRun = _, %v, _; the log was identified as %v", got, row.format)
+			if rd, got, err := OpenRun(bytes.NewReader(raw)); rd != nil || got != row.format || err == nil {
+				t.Errorf("OpenRun = %v, %v, %v; want nil, %v and an error", rd, got, err, row.format)
 			}
 		})
 	}

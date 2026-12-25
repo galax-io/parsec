@@ -215,6 +215,10 @@ func TestNoTypedNilOnAnyErrorPath(t *testing.T) {
 			reader: func() io.Reader { return strings.NewReader(textLog("3.13.0")) },
 			opts:   []gatling.Option{gatling.WithStrict()},
 		},
+		{
+			name:   "binary version below the range",
+			reader: whole(withVersion(t, "3.15.1", "3.13.0")),
+		},
 		{name: "a stream that fails", reader: func() io.Reader { return iotest.ErrReader(errStream) }},
 	}
 

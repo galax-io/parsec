@@ -3,15 +3,19 @@ package simlog_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
 
 	"github.com/galax-io/parsec/gatling"
+	"github.com/galax-io/parsec/gatling/binary"
 	"github.com/galax-io/parsec/gatling/simlog"
+	"github.com/galax-io/parsec/gatling/text"
 	"github.com/galax-io/parsec/model"
 )
 
@@ -36,53 +40,66 @@ func withVersion(t *testing.T, recorded, claimed string) []byte {
 	return bytes.Replace(raw, []byte(recorded), []byte(claimed), 1)
 }
 
+// codecRun opens a log through the codec of its format, and not through simlog.
+func codecRun(format gatling.Format, raw []byte) (simlog.RunReader, error) {
+	if format == gatling.FormatBinary {
+		return binary.NewRunReader(bytes.NewReader(raw))
+	}
+
+	return text.NewRunReader(bytes.NewReader(raw))
+}
+
 // A caller that reports the format gets it with the reader, from the one call,
-// and the run is the one NewRunReader reads. The source can only be read
+// and the run is the one the log's own codec reads. The source can only be read
 // forward, a byte at a time, so a byte lost to identification shows up here.
+// Strictness changes nothing for a version the corpus covers.
 func TestOpenRunNamesTheFormat(t *testing.T) {
 	t.Parallel()
 
+	options := map[string][]gatling.Option{
+		"by default":   nil,
+		"under strict": {gatling.WithStrict()},
+	}
+
 	for _, log := range corpusLogs(t) {
-		t.Run(filepath.Base(filepath.Dir(log)), func(t *testing.T) {
-			t.Parallel()
+		for name, opts := range options {
+			t.Run(filepath.Base(filepath.Dir(log))+" "+name, func(t *testing.T) {
+				t.Parallel()
 
-			rd, format, err := simlog.OpenRun(iotest.OneByteReader(open(t, log)))
-			if err != nil {
-				t.Fatalf("OpenRun = _, _, %v", err)
-			}
+				rd, format, err := simlog.OpenRun(iotest.OneByteReader(open(t, log)), opts...)
+				if err != nil {
+					t.Fatalf("OpenRun = _, _, %v", err)
+				}
 
-			if want := formatOf(t, log); format != want {
-				t.Errorf("OpenRun = _, %v, nil; want %v", format, want)
-			}
+				if want := formatOf(t, log); format != want {
+					t.Errorf("OpenRun = _, %v, nil; want %v", format, want)
+				}
 
-			want, err := simlog.NewRunReader(open(t, log))
-			if err != nil {
-				t.Fatalf("NewRunReader = _, %v", err)
-			}
+				codec, err := runCodecFor(t, log)
+				if err != nil {
+					t.Fatalf("the codec refused the log: %v", err)
+				}
 
-			if !reflect.DeepEqual(rd.Run(), want.Run()) {
-				t.Errorf("Run() = %+v; NewRunReader reports %+v", rd.Run(), want.Run())
-			}
+				if !reflect.DeepEqual(rd.Run(), codec.Run()) {
+					t.Errorf("Run() = %+v; the codec reports %+v", rd.Run(), codec.Run())
+				}
 
-			if !reflect.DeepEqual(items(t, rd), items(t, want)) {
-				t.Error("the items differ from the ones NewRunReader yields")
-			}
-		})
+				got, want := items(t, rd), items(t, codec)
+				if len(got) == 0 || !reflect.DeepEqual(got, want) {
+					t.Errorf("read %d items that differ from the %d the codec yields", len(got), len(want))
+				}
+			})
+		}
 	}
 }
 
-// The options reach the codec: without them a version newer than any recording
-// opens with one warning, and under WithStrict it is refused. The format is
-// named either way.
-func TestOpenRunAppliesTheOptions(t *testing.T) {
+// Without options a version newer than any recording opens, and the run carries
+// the codec's one warning about it. Under WithStrict it is one of the refusals
+// below.
+func TestOpenRunWarnsAboutANewerVersion(t *testing.T) {
 	t.Parallel()
 
-	logs := map[gatling.Format][]byte{
-		gatling.FormatText:   withVersion(t, "3.12.0", "3.12.9"),
-		gatling.FormatBinary: withVersion(t, "3.15.1", "3.99.1"),
-	}
-
-	for want, raw := range logs {
+	for want, raw := range newerLogs(t) {
 		t.Run(want.String(), func(t *testing.T) {
 			t.Parallel()
 
@@ -95,23 +112,25 @@ func TestOpenRunAppliesTheOptions(t *testing.T) {
 				t.Errorf("OpenRun = _, %v, nil; want %v", format, want)
 			}
 
-			if got := rd.Run().Warnings; len(got) != 1 {
-				t.Errorf("Run().Warnings = %+v (%d); want exactly 1", got, len(got))
+			codec, err := codecRun(want, raw)
+			if err != nil {
+				t.Fatalf("the codec refused the log: %v", err)
+			}
+
+			if got := rd.Run(); len(got.Warnings) != 1 || !reflect.DeepEqual(got, codec.Run()) {
+				t.Errorf("Run() = %+v; want the codec's, with one warning: %+v", got, codec.Run())
 			}
 		})
+	}
+}
 
-		t.Run(want.String()+" under strict", func(t *testing.T) {
-			t.Parallel()
+// newerLogs is a log of each format from a version newer than any recording.
+func newerLogs(t *testing.T) map[gatling.Format][]byte {
+	t.Helper()
 
-			rd, format, err := simlog.OpenRun(bytes.NewReader(raw), gatling.WithStrict())
-			if !errors.As(err, new(*gatling.UnverifiedError)) {
-				t.Errorf("OpenRun with WithStrict = _, _, %v; want a *gatling.UnverifiedError", err)
-			}
-
-			if rd != nil || format != want {
-				t.Errorf("OpenRun with WithStrict = %v, %v, _; want nil, %v", rd, format, want)
-			}
-		})
+	return map[gatling.Format][]byte{
+		gatling.FormatText:   withVersion(t, "3.12.0", "3.12.9"),
+		gatling.FormatBinary: withVersion(t, "3.15.1", "3.99.1"),
 	}
 }
 
@@ -119,6 +138,7 @@ func TestOpenRunAppliesTheOptions(t *testing.T) {
 type refusal struct {
 	name   string
 	stream func() io.Reader
+	opts   []gatling.Option
 	want   gatling.Format
 	// is reports whether the error is the one this case is about.
 	is func(error) bool
@@ -129,59 +149,100 @@ func isA[E error](err error) bool {
 	return errors.As(err, new(E))
 }
 
-// isStreamFailure reports whether an error comes from the source breaking.
-func isStreamFailure(err error) bool {
-	return errors.Is(err, errStream)
+// whole is a source that yields raw and ends.
+func whole(raw []byte) func() io.Reader {
+	return func() io.Reader { return bytes.NewReader(raw) }
 }
 
-// refusals is every way opening can fail. A source is broken on each side of
-// the ten bytes that identify a log.
-func refusals(t *testing.T) []refusal {
+// refusedLogs is every log opening refuses, identified or not.
+func refusedLogs(t *testing.T) []refusal {
 	t.Helper()
 
-	whole := func(raw []byte) func() io.Reader {
-		return func() io.Reader { return bytes.NewReader(raw) }
-	}
-
-	brokenAfter := func(raw []byte, n int) func() io.Reader {
-		return func() io.Reader { return io.MultiReader(bytes.NewReader(raw[:n]), iotest.ErrReader(errStream)) }
-	}
+	strict := []gatling.Option{gatling.WithStrict()}
+	newer := newerLogs(t)
 
 	textRaw, binaryRaw := []byte(textLog("3.12.0")), corpusLog(t, "3.15.1")
 	badLength := bytes.Clone(binaryRaw)
-	copy(badLength[11:], "\xff\xff\xff\xff")
+	copy(badLength[1+4+len("3.15.1")+1:], "\xff\xff\xff\xff")
+
+	textOld, binaryOld := []byte(textLog("3.9.0")), withVersion(t, "3.15.1", "3.13.0")
 
 	return []refusal{
-		{"a foreign file", whole([]byte("just some notes about the run\n")), gatling.FormatUnknown, isA[*gatling.FormatError]},
-		{"an empty stream", whole(nil), gatling.FormatUnknown, isA[*gatling.FormatError]},
-		{"a stream too short to tell", whole([]byte("RU")), gatling.FormatUnknown, isA[*gatling.FormatError]},
-		{"text/broken at once", brokenAfter(textRaw, 0), gatling.FormatUnknown, isStreamFailure},
-		{"text/broken after 9 bytes", brokenAfter(textRaw, 9), gatling.FormatUnknown, isStreamFailure},
-		{"text/broken after 11 bytes", brokenAfter(textRaw, 11), gatling.FormatText, isStreamFailure},
-		{"text/below the range", whole([]byte(textLog("3.9.0"))), gatling.FormatText, isA[*gatling.VersionError]},
-		{"text/not a version", whole([]byte(textLog("3.x.0"))), gatling.FormatText, isA[*gatling.VersionError]},
-		{"text/a header cut short", whole(textRaw[:20]), gatling.FormatText, isA[*gatling.TruncationError]},
-		{"text/a damaged header", whole([]byte("RUN\tio.example.Sim\tsim\tnoon\t \t3.12.0\n")), gatling.FormatText, isA[*gatling.SyntaxError]},
-		{"binary/broken after 9 bytes", brokenAfter(binaryRaw, 9), gatling.FormatUnknown, isStreamFailure},
-		{"binary/broken after 11 bytes", brokenAfter(binaryRaw, 11), gatling.FormatBinary, isStreamFailure},
-		{"binary/below the range", whole(withVersion(t, "3.15.1", "3.13.0")), gatling.FormatBinary, isA[*gatling.VersionError]},
-		{"binary/not a version", whole(withVersion(t, "3.15.1", "3.15.x")), gatling.FormatBinary, isA[*gatling.VersionError]},
-		{"binary/a header cut short", whole(binaryRaw[:20]), gatling.FormatBinary, isA[*gatling.TruncationError]},
-		{"binary/a damaged header", whole(badLength), gatling.FormatBinary, isA[*gatling.SyntaxError]},
+		{"a foreign file", whole([]byte("just some notes about the run\n")), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
+		{"an empty stream", whole(nil), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
+		{"a stream too short to tell", whole([]byte("RU")), nil, gatling.FormatUnknown, isA[*gatling.FormatError]},
+		{"text/below the range", whole(textOld), nil, gatling.FormatText, isA[*gatling.VersionError]},
+		{"text/below the range under strict", whole(textOld), strict, gatling.FormatText, isA[*gatling.VersionError]},
+		{"text/newer under strict", whole(newer[gatling.FormatText]), strict, gatling.FormatText, isA[*gatling.UnverifiedError]},
+		{"text/not a version", whole([]byte(textLog("3.x.0"))), nil, gatling.FormatText, isA[*gatling.VersionError]},
+		{"text/a header cut short", whole(textRaw[:20]), nil, gatling.FormatText, isA[*gatling.TruncationError]},
+		{"text/a damaged header", whole([]byte("RUN\tio.example.Sim\tsim\tnoon\t \t3.12.0\n")), nil, gatling.FormatText, isA[*gatling.SyntaxError]},
+		{"binary/below the range", whole(binaryOld), nil, gatling.FormatBinary, isA[*gatling.VersionError]},
+		{"binary/below the range under strict", whole(binaryOld), strict, gatling.FormatBinary, isA[*gatling.VersionError]},
+		{"binary/newer under strict", whole(newer[gatling.FormatBinary]), strict, gatling.FormatBinary, isA[*gatling.UnverifiedError]},
+		{"binary/not a version", whole(withVersion(t, "3.15.1", "3.15.x")), nil, gatling.FormatBinary, isA[*gatling.VersionError]},
+		{"binary/a header cut short", whole(binaryRaw[:20]), nil, gatling.FormatBinary, isA[*gatling.TruncationError]},
+		{"binary/a damaged header", whole(badLength), nil, gatling.FormatBinary, isA[*gatling.SyntaxError]},
 	}
+}
+
+// brokenSources is a log of each format whose source fails on each side of the
+// bytes that identify it, with each kind of cause a source returns.
+func brokenSources(t *testing.T) []refusal {
+	t.Helper()
+
+	logs := map[gatling.Format][]byte{
+		gatling.FormatText:   []byte(textLog("3.12.0")),
+		gatling.FormatBinary: corpusLog(t, "3.15.1"),
+	}
+
+	causes := map[string]error{
+		"a plain failure":           errStream,
+		"io.ErrUnexpectedEOF":       io.ErrUnexpectedEOF,
+		"a failure wrapping io.EOF": fmt.Errorf("upload aborted: %w", io.EOF),
+		"a failure wrapping a mark": fmt.Errorf("upload aborted: %w", model.ErrTruncated),
+	}
+
+	var out []refusal
+
+	for format, raw := range logs {
+		for name, cause := range causes {
+			failed := func(err error) bool { return strings.Contains(err.Error(), cause.Error()) }
+			brokenAfter := func(n int) func() io.Reader {
+				return func() io.Reader { return io.MultiReader(bytes.NewReader(raw[:n]), iotest.ErrReader(cause)) }
+			}
+			beside := func() io.Reader {
+				return iotest.DataErrReader(io.MultiReader(bytes.NewReader(raw[:gatling.DetectSize]), iotest.ErrReader(cause)))
+			}
+
+			out = append(out,
+				refusal{format.String() + "/at once/" + name, brokenAfter(0), nil, gatling.FormatUnknown, failed},
+				refusal{format.String() + "/a byte short/" + name, brokenAfter(gatling.DetectSize - 1), nil, gatling.FormatUnknown, failed},
+				refusal{format.String() + "/beside the last byte/" + name, beside, nil, gatling.FormatUnknown, failed},
+				refusal{format.String() + "/right after/" + name, brokenAfter(gatling.DetectSize), nil, format, failed},
+			)
+		}
+	}
+
+	return out
 }
 
 // Beside a refusal the format says whether the log was identified, which the
 // error does not: a source that broke early and one that broke inside the
-// header fail with the same cause. The error itself is NewRunReader's.
+// header fail with the same cause. The error itself is the one NewReader
+// returns, which opens a log by its own path.
 func TestOpenRunSaysHowFarARefusalGot(t *testing.T) {
 	t.Parallel()
 
-	for _, tt := range refusals(t) {
-		t.Run(strings.ReplaceAll(tt.name, " ", "_"), func(t *testing.T) {
+	for _, tt := range slices.Concat(refusedLogs(t), brokenSources(t)) {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			rd, format, err := simlog.OpenRun(tt.stream())
+			rd, format, err := simlog.OpenRun(tt.stream(), tt.opts...)
+			if err == nil {
+				t.Fatal("OpenRun opened the stream; want a refusal")
+			}
+
 			if rd != nil {
 				t.Errorf("a reader (%T) came back beside the refusal; want nil", rd)
 			}
@@ -194,32 +255,9 @@ func TestOpenRunSaysHowFarARefusalGot(t *testing.T) {
 				t.Errorf("err = %v (%T); not the refusal this case is about", err, err)
 			}
 
-			assertSameRefusal(t, tt.stream(), err)
+			if _, want := simlog.NewReader(tt.stream(), tt.opts...); !reflect.DeepEqual(err, want) {
+				t.Errorf("err = %v (%T); NewReader refuses with %v (%T)", err, err, want, want)
+			}
 		})
-	}
-}
-
-// assertSameRefusal fails unless NewRunReader refuses the stream with an error
-// of the same type and text, which answers to the same endings.
-func assertSameRefusal(t *testing.T, stream io.Reader, got error) {
-	t.Helper()
-
-	_, want := simlog.NewRunReader(stream)
-	if want == nil {
-		t.Fatal("NewRunReader opened the stream; want a refusal to compare against")
-	}
-
-	if got == nil {
-		t.Fatalf("OpenRun opened the stream; NewRunReader refuses it with %v", want)
-	}
-
-	if reflect.TypeOf(got) != reflect.TypeOf(want) || got.Error() != want.Error() {
-		t.Errorf("err = %v (%T); NewRunReader refuses with %v (%T)", got, got, want, want)
-	}
-
-	for _, ending := range []error{io.EOF, model.ErrTruncated, model.ErrDamaged} {
-		if errors.Is(got, ending) != errors.Is(want, ending) {
-			t.Errorf("errors.Is(err, %v) = %t; it is %t for NewRunReader", ending, errors.Is(got, ending), errors.Is(want, ending))
-		}
 	}
 }
