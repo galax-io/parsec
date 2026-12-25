@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -116,7 +118,7 @@ jobs:
         # whatever it did write.
         run: |
           set -euo pipefail
-          run_dir=$(ls -d "$SIMULATION"/target/gatling/corpussimulation-* 2>/dev/null | head -1 || true)
+          run_dir=$(find "$SIMULATION/target/gatling" -mindepth 1 -maxdepth 1 -type d -name 'corpussimulation-*' 2>/dev/null | sort | head -1 || true)
           if [ -z "$run_dir" ]; then
             echo "the run produced no report directory."
             echo "A run with no second, independent account of its own numbers cannot be a corpus entry —"
@@ -245,17 +247,17 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          echo "## Corpus entry for Gatling $VERSION" >> "$GITHUB_STEP_SUMMARY"
           {
+            echo "## Corpus entry for Gatling $VERSION"
             echo
             echo "Download \`corpus-entry-$VERSION\` and place it at"
             echo "\`testdata/corpus/gatling/$VERSION/\`, then **finish \`RECORDING.md\`** and commit."
             echo
-            echo 'The job does not commit: a corpus entry is the specification for an undocumented'
-            echo 'format, and it enters the repository through review.'
+            echo "The job does not commit: a corpus entry is the specification for an undocumented"
+            echo "format, and it enters the repository through review."
             echo
-            echo 'Widening the supported range is a separate decision. A new version decodes with a'
-            echo 'warning until its entry is committed **and** `SupportedVersions()` is widened in the'
-            echo 'same change, and the canary must run the new bound or'
-            echo '`TestCanaryCoversSupportedRange` fails.'
+            echo "Widening the supported range is a separate decision. A new version decodes with a"
+            echo "warning until its entry is committed **and** \`SupportedVersions()\` is widened in the"
+            echo "same change, and the canary must run the new bound or"
+            echo "\`TestCanaryCoversSupportedRange\` fails."
           } >> "$GITHUB_STEP_SUMMARY"
