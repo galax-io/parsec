@@ -6,12 +6,12 @@ import "github.com/galax-io/parsec/gatling"
 type Support struct {
 	// Format is the format described.
 	Format gatling.Format
-	// Readable says whether this module has a codec for it. A format that is
-	// known and not readable is a different answer from an unknown one, and a
-	// consumer can say so to a user.
+	// Readable is always true.
+	//
+	// Deprecated: there is nothing to check. Every entry [Supported] returns
+	// describes a format this module reads.
 	Readable bool
-	// Oldest and Newest bound what that codec accepts without a warning. They
-	// hold their zero value when Readable is false.
+	// Oldest and Newest bound the versions accepted without a warning.
 	Oldest, Newest gatling.Version
 }
 
@@ -29,12 +29,8 @@ func Supported() []Support {
 	out := make([]Support, 0, len(codecs))
 
 	for _, c := range codecs {
-		s := Support{Format: c.format, Readable: c.records != nil}
-		if s.Readable {
-			s.Oldest, s.Newest = c.versions()
-		}
-
-		out = append(out, s)
+		oldest, newest := c.versions()
+		out = append(out, Support{Format: c.format, Readable: true, Oldest: oldest, Newest: newest})
 	}
 
 	return out

@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Deprecated
+
+- `simlog.Support.Readable`. It is always `true`: every entry `simlog.Supported` returns describes a
+  format this module reads, so a check of it can be dropped. The field stays for now.
+
 ## [0.1.0] - 2026-09-13
 
 A stable API. From this tag the exported surface of `model`, `gatling`, `gatling/text`,

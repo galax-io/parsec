@@ -3,6 +3,7 @@ package simlog
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/galax-io/parsec/gatling"
@@ -84,8 +85,7 @@ type RunReader interface {
 }
 
 // codec is what this module can do with one log format: how to open it, and the
-// range it accepts without a warning. A format with no constructors is one this
-// module knows about and cannot read yet.
+// range it accepts without a warning.
 //
 // Dispatch and [Supported] both read this table, so "which formats we read" is
 // stated once. Stating it twice is how a module ends up reading a format while
@@ -183,13 +183,9 @@ var codecs = [...]codec{
 // codec has consumed the head. A caller that must keep such a stream should tee
 // it rather than rely on the error.
 func NewReader(r io.Reader, opts ...gatling.Option) (RecordReader, error) {
-	c, stream, head, err := dispatch(r)
+	c, stream, err := dispatch(r)
 	if err != nil {
 		return nil, err
-	}
-
-	if c.records == nil {
-		return nil, &gatling.UnsupportedFormatError{Format: c.format, Head: head}
 	}
 
 	return c.records(stream, opts...)
@@ -199,35 +195,30 @@ func NewReader(r io.Reader, opts ...gatling.Option) (RecordReader, error) {
 // the same gate, the same accepted versions, [model.Item] values instead of
 // wire records.
 func NewRunReader(r io.Reader, opts ...gatling.Option) (RunReader, error) {
-	c, stream, head, err := dispatch(r)
+	c, stream, err := dispatch(r)
 	if err != nil {
 		return nil, err
-	}
-
-	if c.run == nil {
-		return nil, &gatling.UnsupportedFormatError{Format: c.format, Head: head}
 	}
 
 	return c.run(stream, opts...)
 }
 
 // dispatch identifies the stream and finds the codec for it. It returns the
-// stream repositioned at byte 0 and the leading bytes it examined.
-func dispatch(r io.Reader) (codec, io.Reader, []byte, error) {
-	format, head, stream, err := identify(r)
+// stream repositioned at byte 0.
+func dispatch(r io.Reader) (codec, io.Reader, error) {
+	format, stream, err := identify(r)
 	if err != nil {
-		return codec{}, nil, nil, err
+		return codec{}, nil, err
 	}
 
 	for _, c := range codecs {
 		if c.format == format {
-			return c, stream, head, nil
+			return c, stream, nil
 		}
 	}
 
-	// Unreachable: Detect returns only the formats this table lists, and the
-	// test that walks Supported against Detect keeps it that way.
-	return codec{format: format}, stream, head, nil
+	return codec{}, nil, fmt.Errorf("gatling: internal error: simlog has no codec for the %s format; "+
+		"this is a defect in parsec, not in the log", format)
 }
 
 // identify names the format from the leading bytes and hands back a stream that
@@ -236,7 +227,7 @@ func dispatch(r io.Reader) (codec, io.Reader, []byte, error) {
 // Replaying rather than consuming is a correctness requirement, not a
 // convenience: the binary codec rebuilds its string cache from the first byte
 // of the file and would be quietly wrong if one were missing.
-func identify(r io.Reader) (gatling.Format, []byte, io.Reader, error) {
+func identify(r io.Reader) (gatling.Format, io.Reader, error) {
 	var buf [gatling.DetectSize]byte
 
 	n, err := readHead(r, buf[:])
@@ -252,17 +243,17 @@ func identify(r io.Reader) (gatling.Format, []byte, io.Reader, error) {
 	// recognise would send a user to inspect a file that is fine; reporting it
 	// as a head that has not arrived yet would have a follower retry forever.
 	if err != nil && err != io.EOF && err != errShortHead { //nolint:errorlint // deliberate: identity, not wrapping; see above
-		return gatling.FormatUnknown, nil, nil, sourceFailed(err)
+		return gatling.FormatUnknown, nil, sourceFailed(err)
 	}
 
 	head := bytes.Clone(buf[:n])
 
 	format, err := gatling.Detect(head)
 	if err != nil {
-		return gatling.FormatUnknown, head, nil, err
+		return gatling.FormatUnknown, nil, err
 	}
 
-	return format, head, io.MultiReader(bytes.NewReader(head), r), nil
+	return format, io.MultiReader(bytes.NewReader(head), r), nil
 }
 
 // sourceFailed reports a stream that broke before it could be identified. The
