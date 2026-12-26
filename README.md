@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/galax-io/parsec)](https://github.com/galax-io/parsec/releases)
 [![Go Reference](https://pkg.go.dev/badge/github.com/galax-io/parsec.svg)](https://pkg.go.dev/github.com/galax-io/parsec)
 [![License](https://img.shields.io/github/license/galax-io/parsec)](https://github.com/galax-io/parsec/blob/main/LICENSE)
+[![Read speed, text log](https://img.shields.io/badge/text%20log-6.2M%20records%2Fs%20%C2%B7%20315%20MB%2Fs%20%C2%B7%20Apple%20M2%20Pro-blue)](#how-fast-it-reads)
+[![Read speed, binary log](https://img.shields.io/badge/binary%20log-9.1M%20records%2Fs%20%C2%B7%20140%20MB%2Fs%20%C2%B7%20Apple%20M2%20Pro-blue)](#how-fast-it-reads)
 
 Load-test result primitives for Go: one canonical model for a load test's results, and a decoder per
 tool that produces it. Gatling is implemented; JMeter, k6, Locust and Yandex.Tank follow.
@@ -133,6 +135,27 @@ for _, s := range simlog.Supported() {
 	fmt.Printf("%s: %s through %s\n", s.Format, s.Oldest, s.Newest)
 }
 ```
+
+## How fast it reads
+
+<!-- read-speed:begin -->
+
+| Log | MB/s | Records/s | 10 million records |
+|---|---:|---:|---:|
+| Text | 315 | 6.2 M | 510 MB in 1.6 s |
+| Binary | 140 | 9.1 M | 154 MB in 1.1 s |
+
+MB/s does not compare the two logs: a record takes about 15 bytes in the binary log and 51 in the text one.
+Compare the records.
+
+Measured on v0.10.0, Apple M2 Pro, one goroutine.
+
+<!-- read-speed:end -->
+
+The log is synthetic, with short request names. In a text log the name stands in every record, so
+expect fewer records per second from one with longer names; a binary log writes each name once.
+[Reading speed](docs/reference/reading-speed.md) has the conditions and the command
+that repeats the measurement.
 
 ## Stability
 

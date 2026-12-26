@@ -25,8 +25,10 @@ check() {
   fi
 }
 contains() { [ -f "$1" ] && grep -Eq -- "$2" "$1"; }
-contains_text() { printf '%s\n' "$1" | grep -Eq -- "$2"; }
-lacks_text() { ! printf '%s\n' "$1" | grep -Eq -- "$2"; }
+# The text goes in as a here-string: grep -q leaves at the first match, and a printf still writing
+# into a pipe would then fail the pipeline.
+contains_text() { grep -Eq -- "$2" <<<"$1"; }
+lacks_text() { ! grep -Eq -- "$2" <<<"$1"; }
 count_after_go_test() { # <step text>
   local g c
   g=$(printf '%s\n' "$1" | grep -n 'go test -tags=canary' | head -n 1 | cut -d: -f1)
@@ -122,6 +124,12 @@ check 'speed: the label reaches the judging step through env:' contains_text "$j
 check 'speed: and only then lets a slowdown through' contains_text "$judge_step" 'if \[ "\$ALLOW" = "true" \]; then args=\(--allow-slower\); fi'
 check 'speed: ci.yml asks for it on a pull request only' contains "$CI" "^      speed: \\$\{\{ github\.event_name == 'pull_request' \}\}\$"
 check 'speed: ci.yml passes the label on' contains "$CI" "^      allow-slower: \\$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'slower'\) \}\}\$"
+
+# ---- the speed the documentation shows -----------------------------------------
+docs_job="$(job_of "$CI" docs)"
+check 'docs: ci.yml checks the speed that README.md and docs/ show' contains_text "$docs_job" 'run: bash scripts/read-speed\.sh check$'
+check 'docs: on every change, for a change of README.md alone runs no gate' lacks_text "$docs_job" '^ +(- )?(if|needs|continue-on-error):'
+check 'docs: verify waits for it' contains "$CI" '^    needs: \[changes, docs, gates\]$'
 
 printf '\ngate_workflows_test: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

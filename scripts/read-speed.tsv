@@ -1,0 +1,9 @@
+version	v0.10.0
+commit	f281059
+date	2026-12-26
+cpu	Apple M2 Pro
+go	go1.26.8
+BenchmarkReader	155465424	431.68	1315860	12
+BenchmarkRunReader	213118903	314.89	1315860	12
+BenchmarkDecode	288021014	233.00	4357716	12
+BenchmarkDecodeToModel	480115430	139.78	4357716	12

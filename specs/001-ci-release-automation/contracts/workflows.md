@@ -19,7 +19,7 @@ adding it to the aggregate's `needs` — nowhere else.
 
 ## `ci.yml` job graph
 
-`ci.yml` has exactly three jobs. The gates are not among them: they live in `verify.yml`
+`ci.yml` has exactly four jobs. The gates are not among them: they live in `verify.yml`
 and reach `ci.yml` as one `uses:` job, because `needs:` accepts only job ids declared in
 the same file and a reusable workflow's jobs are not addressable from its caller.
 
@@ -28,11 +28,14 @@ changes ──→ gates (uses: ./.github/workflows/verify.yml)
    │            │
    │            └──┐
    └───────────────┴──→ verify   (if: always())
+docs ──────────────────────┘
 ```
 
 Inside `gates`, `verify.yml` runs its own graph: `quick` first, then `lint`, `test`,
 `e2e`, `deps`, `vuln`, `compat`, `speed` and `coverage` in parallel behind it.
 
+- `docs` runs on every change and checks that README.md and `docs/` show the speed recorded in
+  `scripts/read-speed.tsv`: a change of those files alone runs no gate.
 - `changes` checks out with `fetch-depth: 0` — the base commit is not in a default
   depth-1 clone, and `git diff` against a missing object exits 128 — then computes the
   changed paths and outputs a `code` boolean.
