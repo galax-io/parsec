@@ -35,6 +35,7 @@ rd, err := simlog.NewRunReader(f)
   ```
 
 - If you accept unverified newer versions without `WithStrict()`, inspect `rd.Run().Warnings` and surface any warning in your report rather than discarding it.
+- If you also report the log's format, call `simlog.OpenRun(f)` (or `simlog.OpenRun(f, gatling.WithStrict())`) instead of `simlog.NewRunReader(f)`. On error, the reader is `nil` and the returned `gatling.Format` is `gatling.FormatUnknown` until the format is identified and the log's format after that.
 - If you need raw wire records instead of canonical `model.Item` values, call `simlog.NewReader` instead.
 
 See [Gatling formats and decoders](../reference/gatling-formats-and-decoders.md) for the exact version gate outcomes and error types.
