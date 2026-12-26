@@ -66,6 +66,12 @@ go test -list '^Fuzz' ./...
 go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime 90s ./gatling/
 ```
 
+To read runs of a real Gatling, as the canary does:
+
+```bash
+PARSEC_CANARY_RUNS="<version>=<run dir>;..." go test -tags=canary ./...
+```
+
 ## 6. Compare the parse speed with `main`
 
 When you change a decoder, compare your checkout with `origin/main` before you push. Close what loads the machine: both versions are measured on it, in turns.
