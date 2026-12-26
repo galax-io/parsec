@@ -89,3 +89,10 @@ All 11 exported enums across `model`, `gatling`, and `gatling/run` follow one ru
 | `ItemError`, `ItemAssertion`, `ItemUnknown` | No effect | No effect |
 
 If any counted `ItemSample`, `ItemGroup`, or `ItemUser` has a zero timestamp (`IsZero()`), `Bounds` marks the run unplaced and both `Bounds.Start()` and `Bounds.End()` return `(time.Time{}, false)`.
+
+## Reader interface and ending marks
+
+- **`RunReader`**: tool-agnostic streaming interface with `Run() Run` and `Next() (Item, error)` (implemented by `simlog.RunReader`, `text.RunReader`, and `binary.RunReader`).
+- **`ErrTruncated`**, **`ErrDamaged`**: sentinel marks tested with `errors.Is` to distinguish truncation and damage from `io.EOF` (clean end) and source failures.
+
+See [Packages and public API](packages-and-api.md#reading-a-run) and [Terminal read states](packages-and-api.md#terminal-read-states) for the full `Run()` completeness, concurrency, slice-aliasing, and error contracts.

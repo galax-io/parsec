@@ -13,7 +13,7 @@ Wrap your file-tailing loop in an `io.Reader` that:
 
 ## 2. Handle startup truncation while opening
 
-Before reading items, pass the blocking `io.Reader` to `simlog.NewRunReader` (or `simlog.NewReader`):
+Before reading items, pass the blocking `io.Reader` to `simlog.NewRunReader` (or `simlog.OpenRun`, if you also report the format, or `simlog.NewReader`):
 
 ```go
 rd, err := simlog.NewRunReader(tailReader)

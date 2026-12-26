@@ -7,7 +7,7 @@ Reference pages specify the contracts, wire formats, and capability matrices of 
 These pages document the package layout, cross-cutting reader invariants, and the tool-agnostic `model` contract:
 
 - [Packages and public API](packages-and-api.md) — public import paths, dependency boundaries, `v0.1.0` stability contract, concurrency and slice-aliasing rules, and error/warning taxonomy.
-- [Canonical result model (`model`)](canonical-model.md) — `Run` and `Item` structure, `Capabilities` / `Opt` / zero-time absence semantics, the 15 `Field` constants, `Outcome`, `Position`, and `Bounds` rules.
+- [Canonical result model (`model`)](canonical-model.md) — `Run` and `Item` structure, `Capabilities` / `Opt` / zero-time absence semantics, the 15 `Field` constants, `Outcome`, `Position`, `Bounds` rules, `RunReader`, and ending marks.
 
 ## Tool decoders and formats
 
