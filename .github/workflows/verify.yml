@@ -34,6 +34,20 @@ on:
           change (constitution Principle V).
         type: boolean
         default: false
+      speed:
+        description: >-
+          Run the parse speed leg. Pull requests only: it compares the merge commit with
+          its first parent, the branch the change goes into, and only a pull request is
+          checked out as one. A push to main was gated by the pull request that produced it.
+        type: boolean
+        default: false
+      allow-slower:
+        description: >-
+          The pull request is labelled `slower`: a slowdown, or a base its benchmarks do
+          not build or run on, is deliberate and the description says why. A measurement that did
+          not happen fails with the label too.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -345,6 +359,45 @@ jobs:
           scripts/check-compat.sh "${args[@]}" "$RUNNER_TEMP/compat.txt"
       - name: the tool reached nothing in the tree
         run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+
+  # speed is what notices that a change made the decoders slower: no other gate measures
+  # them, and a decoder half as fast is green on every one. Both versions run on this one
+  # machine, in turns, on the same synthetic log, because two machines differ by more than
+  # the limit does. scripts/check-speed.sh is the gate and says what the limit is.
+  speed:
+    needs: quick
+    if: inputs.speed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        codec: [text, binary]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its two parents: the first one is the base.
+          fetch-depth: 2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: measure both versions
+        env:
+          CODEC: ${{ matrix.codec }}
+        run: |
+          set -euo pipefail
+          git rev-parse --verify --quiet 'HEAD^2' >/dev/null || { echo "not a merge commit: there is no base to compare with"; exit 1; }
+          bash scripts/check-speed.sh measure "$CODEC" 'HEAD^1' "$RUNNER_TEMP/speed"
+      - name: the medians are the gate
+        env:
+          ALLOW: ${{ inputs.allow-slower }}
+          CODEC: ${{ matrix.codec }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$ALLOW" = "true" ]; then args=(--allow-slower); fi
+          bash scripts/check-speed.sh judge "${args[@]}" "$CODEC" "$RUNNER_TEMP/speed"
 
   coverage:
     needs: quick
