@@ -10,27 +10,6 @@ Principal Engineer: Go, binary and text format decoding, streaming parsers, load
 
 Go 1.25, standard library only in model/ and gatling/, and no third-party module pre-approved anywhere; stdlib testing with table-driven tests and golden files under testdata/
 
-## Commands
-
-```bash
-# hooks         scripts/install-hooks.sh once per clone (brew install lefthook shfmt golangci-lint); the hook runs lefthook.yml, CI checks the same
-# test          go test ./...
-# release-check test -z "$(gofmt -l .)" && go vet ./...
-# release-check go mod tidy && git diff --exit-code
-# release-check go build ./... && golangci-lint run
-# release-check bash scripts/check-pins.sh
-# release-check rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
-# release-check go test -tags=integration -race -shuffle=on -count=1 -skip 'PeakMemory$' ./...
-# release-check go test -tags=integration -count=1 -run 'PeakMemory$' ./...
-# release-check f="$(mktemp)" && go test -tags=integration -count=1 -skip 'PeakMemory$' -coverpkg=./... -coverprofile="$f" ./... && bash scripts/check-coverage.sh --enforce "$f"
-# integration   go test -tags=integration ./...
-# canary        PARSEC_CANARY_RUNS="<version>=<run dir>;..." go test -tags=canary ./...
-# fuzz          go test -run '^$' -fuzz '^<Target>$' -fuzztime 90s ./<pkg>/   # -run '^$' or the tests spend the budget
-# fuzz list     go test -list '^Fuzz' ./...                                   # what CI's matrix discovers
-```
-
-A change is done when the tests above pass and the jobs of `lefthook.yml`, the formatters and linters, find nothing; run them by hand where the hook does not run. The `# release-check` lines are what the release checks besides: run one when the change touches what it checks.
-
 ## Structure
 
 model/ -> canonical result types and the primitives a consumer computes from; gatling/ -> the wire records and the version gate; gatling/text/, gatling/binary/ -> the two simulation.log codecs; gatling/simlog/ -> opens a log of either format, the entry point; gatling/run/ -> finding which run to read; internal/ -> shared helpers; testdata/corpus/ -> golden logs per tool and version; docs/ -> user documentation. The jmeter/, k6/, locust/ and phout/ adapters are not there yet.
@@ -41,16 +20,16 @@ model/ is the source of truth for every consumer; each tool package converts tha
 
 ## Test Model
 
-The test strategy is the constitution's Principle III; this is how each layer runs.
+The test strategy is the constitution's Principle III; this is what each layer covers.
 
-| Layer | What it covers | Run |
-|---|---|---|
-| unit | one package: table-driven tests on stdlib `testing` | `go test ./...` |
-| golden corpus | recorded runs under `testdata/corpus/`, behind the `integration` build tag | `go test -tags=integration ./...` |
-| peak memory | `PeakMemory` tests, run apart and without the race detector | `go test -tags=integration -count=1 -run 'PeakMemory$' ./...` |
-| fuzz | the `Fuzz*` targets | the `# fuzz` lines above |
-| canary | a real Gatling run, behind the `canary` build tag | the `# canary` line above |
-| shell | hermetic suites of `scripts/` and `.githooks/` | `bash <dir>/<name>_test.sh` |
+| Layer | What it covers |
+|---|---|
+| unit | one package: table-driven tests on stdlib `testing` |
+| golden corpus | recorded runs under `testdata/corpus/`, behind the `integration` build tag |
+| peak memory | `PeakMemory` tests, run apart and without the race detector |
+| fuzz | the `Fuzz*` targets |
+| canary | a real Gatling run, behind the `canary` build tag |
+| shell | hermetic suites of `scripts/` and `.githooks/` |
 
 Golden corpus per Gatling version under testdata/corpus/, each run committed together with the report Gatling produced for it (captured at recording time or never); decoder output compared byte for byte against the recorded record stream, statistics against that run's own Gatling report within a documented tolerance; chunked and whole-file reads must agree; race detector always on; coverage floor 90 percent for decoder packages, 80 percent overall.
 
