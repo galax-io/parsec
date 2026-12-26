@@ -1,12 +1,13 @@
 name: ci
 
-# Three jobs, and the gates are not among them: they live in verify.yml and reach
+# Four jobs, and the gates are not among them: they live in verify.yml and reach
 # here as one `uses:` job, because `needs:` accepts only job ids declared in the
 # same file and a reusable workflow's jobs are not addressable from its caller.
 #
 #   changes ──→ gates (uses: verify.yml)
 #      │            │
 #      └────────────┴──→ verify   (if: always())
+#   docs ───────────────────┘
 #
 # There is no paths-ignore. When paths-ignore matches, GitHub does not run the
 # workflow at all, so a required check never reports and a documentation-only pull
@@ -116,10 +117,22 @@ jobs:
       speed: ${{ github.event_name == 'pull_request' }}
       allow-slower: ${{ contains(github.event.pull_request.labels.*.name, 'slower') }}
 
+  # README.md and docs/ show how fast a log is read, and a change of them alone runs no
+  # gate, so a number edited by hand would merge green. This runs on every change.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the speed shown is the one measured
+        run: bash scripts/read-speed.sh check
+
   # The single required status check. One entry carries the whole gate set, so
   # adding a gate is an edit to verify.yml alone.
   verify:
-    needs: [changes, gates]
+    needs: [changes, docs, gates]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -127,12 +140,14 @@ jobs:
       - name: verdict
         env:
           CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.docs.result }}
           GATES: ${{ needs.gates.result }}
           FAILED: ${{ contains(needs.*.result, 'failure') }}
           CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: |
           set -euo pipefail
           echo "changes: $CHANGES"
+          echo "docs:    $DOCS"
           echo "gates:   $GATES"
 
           # skipped is a pass: it is how a documentation-only change reports.

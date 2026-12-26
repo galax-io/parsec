@@ -72,4 +72,8 @@ and makes the GitHub Release with git-cliff's notes. A tag starts the `release.y
 `release/X.Y.0` cut before this workflow had its tag trigger gets `release.yml` and `cliff.toml` cherry-picked first. A
 publication that did not finish is started again by hand: `release.yml` with the existing tag.
 
+Before a release whose decoders changed since the measurement in `scripts/read-speed.tsv`, run
+`scripts/read-speed.sh measure` on the machine named there, with nothing else loading it, and merge the result: the README
+shows it. The tag comes after, because it is set on what `main` holds.
+
 What a release publishes: the tag, which the Go module proxy serves, and its GitHub Release; its notes come from git-cliff (`cliff.toml`).

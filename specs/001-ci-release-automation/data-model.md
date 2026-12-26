@@ -106,9 +106,9 @@ jobs are not addressable from its caller.
 
 ## Verification run — a `ci.yml` run
 
-The complete verdict for one proposed change. `ci.yml` has three jobs: `changes` (the path filter),
-`gates` (one `uses:` call of `verify.yml`, which runs the whole gate set inside it) and `verify`
-(the aggregate over the other two).
+The complete verdict for one proposed change. `ci.yml` has four jobs: `changes` (the path filter),
+`docs` (the speed the documentation shows is the measured one), `gates` (one `uses:` call of
+`verify.yml`, which runs the whole gate set inside it) and `verify` (the aggregate over the others).
 
 **States**: `pending` → `passed` | `failed` | `skipped-by-path`.
 

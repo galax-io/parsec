@@ -11,6 +11,7 @@ These pages document the package layout, cross-cutting reader invariants, and th
 
 ## Tool decoders and formats
 
-This page specifies the implemented Gatling decoders, wire grammars, byte/memory ceilings, `run.Find` resolution order, and the `simlog` follower contract:
+These pages specify the implemented Gatling decoders, wire grammars, byte/memory ceilings, `run.Find` resolution order, the `simlog` follower contract, and how fast the decoders read:
 
 - [Gatling formats and decoders](gatling-formats-and-decoders.md) — version ranges, `Detect` opening signatures, text and binary wire grammars, byte/memory ceilings, `run.Find` resolution order, and the `simlog` follower contract.
+- [Reading speed](reading-speed.md) — megabytes and records per second for the text and the binary log, the conditions of the measurement, and the command that repeats it.
