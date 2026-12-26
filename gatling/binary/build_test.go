@@ -133,6 +133,12 @@ func (w *builder) request(name string, ok bool) *builder {
 	return w.newString("")
 }
 
+// introducing writes a request record that introduces name into the string
+// table and refers back to entry 2, the empty message the first record made.
+func introducing(w *builder, name string) *builder {
+	return w.u8(1).i32(0).newString(name).i32(10).i32(20).u8(1).ref(2)
+}
+
 func (w *builder) bytes() []byte { return w.b }
 
 // minimal is the smallest log that reaches the version gate: a run record and

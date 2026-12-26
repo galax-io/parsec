@@ -9,6 +9,7 @@ WF="$ROOT/.github/workflows"
 VERIFY="$WF/verify.yml"
 FUZZ="$WF/fuzz.yml"
 CANARY="$WF/gatling-canary.yml"
+CI="$WF/ci.yml"
 
 pass=0
 fail=0
@@ -87,6 +88,40 @@ check 'U71: the plan step is given the requested versions through env:' contains
 check 'U71: plan reads the versions, not only the directories' contains_text "$plan_step" 'check-canary-compare\.sh plan "\$GITHUB_EVENT_NAME" runs "\$VERSIONS"'
 check 'U71: count is told the event' contains_text "$test_step" 'check-canary-compare\.sh count compare\.json "\$GITHUB_EVENT_NAME"'
 check 'U50: the run job carries no condition on the compare decision' lacks_text "$run_job" 'steps\.plan|outputs\.compare|check-canary-compare'
+
+# ---- the speed gate ------------------------------------------------------------
+# input_of <input> — the text of one input of verify.yml.
+input_of() { awk -v i="      $1:" '$0 == i { on = 1; next } on && /^      [a-z-]+:/ { exit } on && /^[a-z]/ { exit } on' "$VERIFY"; }
+speed_job="$(job_of "$VERIFY" speed)"
+measure_step="$(step_of "$VERIFY" speed 'check-speed.sh measure')"
+judge_step="$(step_of "$VERIFY" speed 'check-speed.sh judge')"
+# judged_after_measured — the measuring step stands before the judging one, and they are two.
+judged_after_measured() {
+  local m j
+  m=$(printf '%s\n' "$speed_job" | grep -n 'check-speed\.sh measure' | head -n 1 | cut -d: -f1)
+  j=$(printf '%s\n' "$speed_job" | grep -n 'check-speed\.sh judge' | head -n 1 | cut -d: -f1)
+  [ -n "$m" ] && [ -n "$j" ] && [ "$j" -gt "$m" ] && [ "$measure_step" != "$judge_step" ]
+}
+check 'speed: it runs behind quick' contains_text "$speed_job" '^    needs: quick$'
+check 'speed: only when the caller asks for it' contains_text "$speed_job" '^    if: inputs\.speed$'
+check 'speed: the input is off unless asked for' contains_text "$(input_of speed)" 'default: false'
+check 'speed: so is the one that lets a slowdown through' contains_text "$(input_of allow-slower)" 'default: false'
+check 'speed: both codecs are measured' contains_text "$speed_job" 'codec: \[text, binary\]'
+check 'speed: a slowdown in one codec does not hide the other' contains_text "$speed_job" 'fail-fast: false'
+check 'speed: the merge commit comes with both parents' contains_text "$speed_job" 'fetch-depth: 2$'
+check 'speed: the checkout keeps no token' contains_text "$speed_job" 'persist-credentials: false'
+check 'speed: a checkout that is not a merge commit fails' contains_text "$measure_step" "git rev-parse --verify --quiet 'HEAD\^2' >/dev/null \|\| \{.*exit 1; \}"
+check 'speed: the base is the first parent' contains_text "$measure_step" 'bash scripts/check-speed\.sh measure "\$CODEC" '"'HEAD\^1'"' "\$RUNNER_TEMP/speed"$'
+check 'speed: the runs are judged after they are measured' judged_after_measured
+check 'speed: what is judged is what was measured' contains_text "$judge_step" 'bash scripts/check-speed\.sh judge .*"\$CODEC" "\$RUNNER_TEMP/speed"$'
+check 'speed: a failure is not ignored' lacks_text "$speed_job" 'continue-on-error|\|\| true'
+check 'speed: neither step can be skipped' lacks_text "$measure_step$judge_step" '^ +(- )?if:'
+check 'speed: the codec reaches the measuring step through env:' contains_text "$measure_step" 'CODEC: \$\{\{ matrix\.codec \}\}'
+check 'speed: and the judging one' contains_text "$judge_step" 'CODEC: \$\{\{ matrix\.codec \}\}'
+check 'speed: the label reaches the judging step through env:' contains_text "$judge_step" 'ALLOW: \$\{\{ inputs\.allow-slower \}\}'
+check 'speed: and only then lets a slowdown through' contains_text "$judge_step" 'if \[ "\$ALLOW" = "true" \]; then args=\(--allow-slower\); fi'
+check 'speed: ci.yml asks for it on a pull request only' contains "$CI" "^      speed: \\$\{\{ github\.event_name == 'pull_request' \}\}\$"
+check 'speed: ci.yml passes the label on' contains "$CI" "^      allow-slower: \\$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'slower'\) \}\}\$"
 
 printf '\ngate_workflows_test: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

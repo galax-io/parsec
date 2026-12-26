@@ -112,6 +112,9 @@ jobs:
       # request — and nowhere else; verify.yml says why.
       compat: ${{ github.event_name == 'pull_request' }}
       allow-breaking: ${{ contains(github.event.pull_request.labels.*.name, 'breaking') }}
+      # The same for speed: the merge commit of a pull request is what has a base.
+      speed: ${{ github.event_name == 'pull_request' }}
+      allow-slower: ${{ contains(github.event.pull_request.labels.*.name, 'slower') }}
 
   # The single required status check. One entry carries the whole gate set, so
   # adding a gate is an edit to verify.yml alone.

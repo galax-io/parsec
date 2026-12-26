@@ -465,12 +465,6 @@ func TestAssertionPayloadsCountTheirHeaders(t *testing.T) {
 	ceilingRefusal(t, err, crossingAt)
 }
 
-// introducing writes a request record that introduces name into the string
-// table and refers back to entry 2, the empty message the first record made.
-func introducing(w *builder, name string) *builder {
-	return w.u8(1).i32(0).newString(name).i32(10).i32(20).u8(1).ref(2)
-}
-
 func TestTheStringTableIsBoundedInBytes(t *testing.T) {
 	t.Parallel()
 

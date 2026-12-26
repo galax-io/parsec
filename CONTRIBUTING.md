@@ -66,7 +66,28 @@ go test -list '^Fuzz' ./...
 go test -run '^$' -fuzz '^FuzzDetect$' -fuzztime 90s ./gatling/
 ```
 
-## 6. Record a new Gatling version and widen the supported range
+## 6. Compare the parse speed with `main`
+
+When you change a decoder, compare your checkout with `origin/main` before you push. Close what loads the machine: both versions are measured on it, in turns.
+
+```bash
+git fetch origin main
+for codec in text binary; do
+  d="$(mktemp -d)"
+  scripts/check-speed.sh measure "$codec" origin/main "$d" && scripts/check-speed.sh judge "$codec" "$d"
+done
+```
+
+On a pull request the `speed` job makes the same comparison. It fails when a benchmark takes over 15% more time, or makes over 15% more allocations, than on the base branch:
+
+- **You did not expect the slowdown:** run the commands above, then profile the benchmark the job names.
+- **The slowdown is deliberate:** say why in the description of the pull request, label it `slower`, then push a commit. The label takes effect only in a new run: re-running the failed job does not see it.
+- **Your benchmarks do not build or run on the base**, because they need an API or a file it does not have: keep them on what both versions have, or treat it as a deliberate slowdown.
+- **The job says the check did not happen** (exit status 2): read the reason it prints and fix that. The label does not help here.
+
+`scripts/check-speed.sh --help` lists the options and exit statuses.
+
+## 7. Record a new Gatling version and widen the supported range
 
 Each supported Gatling version has a recording under `testdata/corpus/gatling/<version>/` captured from [`testdata/corpus/gatling/simulation/`](testdata/corpus/gatling/simulation/README.md) against the local HTTP stub (`testdata/corpus/gatling/simulation/stub/main.go` on `127.0.0.1:8089`). A recording is committed unmodified; the one exception is that the recording machine's paths in `console.txt` are replaced with `/path/to/…` placeholders.
 
