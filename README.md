@@ -108,7 +108,9 @@ It returns where the run's artefacts sit and which rule chose them. It opens no 
 version gate, so it fails only about the thing it was asked.
 
 The whole path is three calls: `run.Find`, then `simlog.NewRunReader`, then a fold over `Next`.
-Nothing in it names a log format, and nothing in the items names a tool.
+Nothing in it names a log format, and nothing in the items names a tool. If you also need to report
+the log's format, call `simlog.OpenRun` instead of `simlog.NewRunReader`; it returns the
+`gatling.Format` alongside the reader without reading the stream twice.
 
 ## What it reads
 

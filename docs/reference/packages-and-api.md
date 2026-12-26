@@ -29,6 +29,7 @@ All 283 exported identifiers across the six public subpackages listed in [testda
 - Changing an exported signature or observable behaviour, or adding a method to `model.RunReader`, `simlog.RecordReader` or `simlog.RunReader`, is a breaking change.
 - Below `v1.0.0`, breaking changes require a spec entry, a `CHANGELOG.md` entry under `[Unreleased]`, and a `MINOR` release; superseded identifiers remain functional behind a `// Deprecated:` comment for at least one `MINOR` release.
 - `PATCH` releases change no exported signatures and no observable behaviour.
+- **Deprecated:** `simlog.Support.Readable` is always `true` because every entry returned by `simlog.Supported()` describes a format this module reads; checks on it can be dropped. The field remains in the API.
 
 ## Cross-cutting reader contracts
 
@@ -48,7 +49,7 @@ Every reader and interface (`model.RunReader`, `text.Reader`, `text.RunReader`, 
 
 `simlog.OpenRun` is `simlog.NewRunReader` that also returns the log's `gatling.Format`. Beside any error the reader is `nil`, and the format is `gatling.FormatUnknown` until the log has been identified and the log's own format after that: for a version refusal, and also for a header that is cut short or damaged or a source that failed only then.
 
-`model.RunReader` promises a complete `Run()` only once `Next` has returned an error, because a source may learn part of the description on the way. The Gatling readers promise more: their `Run()` is complete before the first item and does not change.
+`model.RunReader` promises a complete `Run()` only once `Next` has returned an error, because a source may learn part of the description on the way: after a clean end it is the whole description, after a truncation it is what the source stated before the cut, and after damage or a source failure nothing is promised about it. The Gatling readers promise more: their `Run()` is complete before the first item and does not change.
 
 ### Terminal read states
 
