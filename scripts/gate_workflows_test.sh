@@ -125,6 +125,17 @@ check 'speed: and only then lets a slowdown through' contains_text "$judge_step"
 check 'speed: ci.yml asks for it on a pull request only' contains "$CI" "^      speed: \\$\{\{ github\.event_name == 'pull_request' \}\}\$"
 check 'speed: ci.yml passes the label on' contains "$CI" "^      allow-slower: \\$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'slower'\) \}\}\$"
 
+# ---- galaxio-cli on the code of this change --------------------------------------
+cli_job="$(job_of "$VERIFY" galaxio-cli)"
+check 'galaxio-cli: it runs behind quick' contains_text "$cli_job" '^    needs: quick$'
+check 'galaxio-cli: on a pull request and on main alike, so a release waits for it' lacks_text "$cli_job" '^ +(- )?if:'
+check 'galaxio-cli: the branch comes from the file' contains_text "$cli_job" 'ref="\$\(bash scripts/check-galaxio-cli\.sh ref\)"$'
+check 'galaxio-cli: and is the one checked out' contains_text "$cli_job" '^          ref: \$\{\{ steps\.branch\.outputs\.ref \}\}$'
+check 'galaxio-cli: no checkout keeps a token' test "$(grep -c 'uses: actions/checkout@' <<<"$cli_job")" = "$(grep -c 'persist-credentials: false' <<<"$cli_job")"
+check 'galaxio-cli: it builds with the Go it names itself' contains_text "$cli_job" 'go-version-file: galaxio-cli/go\.mod$'
+check 'galaxio-cli: the script is the gate' contains_text "$cli_job" 'run: bash scripts/check-galaxio-cli\.sh test galaxio-cli$'
+check 'galaxio-cli: a failure is not ignored' lacks_text "$cli_job" 'continue-on-error|\|\| true'
+
 # ---- the speed the documentation shows -----------------------------------------
 docs_job="$(job_of "$CI" docs)"
 check 'docs: ci.yml checks the speed that README.md and docs/ show' contains_text "$docs_job" 'run: bash scripts/read-speed\.sh check$'

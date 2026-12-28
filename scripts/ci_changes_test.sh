@@ -86,6 +86,7 @@ decides "U24: only a file under docs/ is not code" code=false docs/guide.txt
 decides "U25: only a file of another spec is not code" code=false specs/001-ci-release-automation/spec.md
 decides "U26: only a file under .specify/ is not code" code=false .specify/memory/constitution.txt
 decides "U27: documentation together with a source file is code" code=true README.md gatling/x.go
+decides "only the branch of galaxio-cli is code" code=true .github/galaxio-cli.ref
 decides "U28: nfr.yaml.bak alone is not code (the guarded path is a file, not a prefix)" code=false "$mirror.bak"
 decides "U73: the guarded mirror moved to docs/ is code" code=true "-$mirror" docs/nfr.yaml
 

@@ -72,7 +72,15 @@ To read runs of a real Gatling, as the canary does:
 PARSEC_CANARY_RUNS="<version>=<run dir>;..." go test -tags=canary ./...
 ```
 
-## 6. Compare the parse speed with `main`
+## 6. Check galaxio-cli with your change
+
+With galaxio-cli checked out next to this repository:
+
+```bash
+bash scripts/check-galaxio-cli.sh test ../galaxio-cli
+```
+
+## 7. Compare the parse speed with `main`
 
 When you change a decoder, compare your checkout with `origin/main` before you push. Close what loads the machine: both versions are measured on it, in turns.
 
@@ -93,7 +101,7 @@ On a pull request the `speed` job makes the same comparison. It fails when a ben
 
 `scripts/check-speed.sh --help` lists the options and exit statuses.
 
-## 7. Record a new Gatling version and widen the supported range
+## 8. Record a new Gatling version and widen the supported range
 
 Each supported Gatling version has a recording under `testdata/corpus/gatling/<version>/` captured from [`testdata/corpus/gatling/simulation/`](testdata/corpus/gatling/simulation/README.md) against the local HTTP stub (`testdata/corpus/gatling/simulation/stub/main.go` on `127.0.0.1:8089`). A recording is committed unmodified; the one exception is that the recording machine's paths in `console.txt` are replaced with `/path/to/…` placeholders.
 

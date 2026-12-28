@@ -32,7 +32,7 @@ docs ──────────────────────┘
 ```
 
 Inside `gates`, `verify.yml` runs its own graph: `quick` first, then `lint`, `test`,
-`e2e`, `deps`, `vuln`, `compat`, `speed` and `coverage` in parallel behind it.
+`e2e`, `deps`, `vuln`, `compat`, `galaxio-cli`, `speed` and `coverage` in parallel behind it.
 
 - `docs` runs on every change and checks that README.md and `docs/` show the speed recorded in
   `scripts/read-speed.tsv`: a change of those files alone runs no gate.
@@ -85,6 +85,7 @@ required check never reports and a documentation-only pull request is blocked fo
 | `coverage` | `go test -coverprofile` ▸ `scripts/check-coverage.sh --enforce` | yes |
 | `nfr` | the corpus probe's OpenNFR document against the published schema, validator and schema ref both pinned | yes |
 | `compat` | `go run golang.org/x/exp/cmd/gorelease@<pinned> -base=<last tag>` ▸ `scripts/check-compat.sh`; pull requests only, and `--allow-breaking` when the pull request carries the `breaking` label | yes |
+| `galaxio-cli` | `scripts/check-galaxio-cli.sh test galaxio-cli`: `go build` and `go test` of galaxio-cli, at the branch named in `.github/galaxio-cli.ref`, with this commit in place of the released module | yes |
 | `speed` | `scripts/check-speed.sh measure <codec> HEAD^1` ▸ `scripts/check-speed.sh judge`, for `text` and `binary`; pull requests only, and `--allow-slower` when the pull request carries the `slower` label | yes |
 
 `nfr` arrives with [spec 003](../../003-canonical-model/plan.md), not with this feature; it is listed
