@@ -360,6 +360,37 @@ jobs:
       - name: the tool reached nothing in the tree
         run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
 
+  # galaxio-cli is the consumer of this module that is released with it. compat compares
+  # signatures with the last tag; this gate builds and tests galaxio-cli with the code of
+  # this commit, so it also names the place that breaks and sees a changed behaviour. It
+  # runs on main too: a release waits for the checks of the commit it tags.
+  galaxio-cli:
+    needs: quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: read the branch of galaxio-cli
+        id: branch
+        run: |
+          set -euo pipefail
+          ref="$(bash scripts/check-galaxio-cli.sh ref)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: galax-io/galaxio-cli
+          ref: ${{ steps.branch.outputs.ref }}
+          path: galaxio-cli
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: galaxio-cli/go.mod
+          cache-dependency-path: galaxio-cli/go.sum
+      - name: galaxio-cli builds and passes its tests
+        run: bash scripts/check-galaxio-cli.sh test galaxio-cli
+
   # speed is what notices that a change made the decoders slower: no other gate measures
   # them, and a decoder half as fast is green on every one. Both versions run on this one
   # machine, in turns, on the same synthetic log, because two machines differ by more than
