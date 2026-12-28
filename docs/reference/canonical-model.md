@@ -40,8 +40,8 @@ Three mechanisms represent missing data without substituting zeroes or guesses:
 | `FieldSampleBytesReceived` | `"sample bytes received"` | — | No |
 | `FieldSampleFailureType` | `"sample failure type"` | — | No |
 | `FieldSampleUserIdentity` | `"sample user identity"` | — | No |
-| `FieldGroupDuration` | `"group duration"` | — | Yes |
-| `FieldGroupCumulatedDuration` | `"group cumulated duration"` | `loadtest.group.duration` | Yes |
+| `FieldGroupDuration` | `"group duration"` | `loadtest.group.duration` | Yes |
+| `FieldGroupCumulatedDuration` | `"group cumulated duration"` | `loadtest.group.cumulated_duration` | Yes |
 | `FieldGroupOutcome` | `"group outcome"` | — | Yes |
 | `FieldConnectTiming` | `"connect timing"` | — | No |
 | `FieldDNSTiming` | `"dns timing"` | — | No |

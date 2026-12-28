@@ -42,11 +42,12 @@ const (
 	FieldSampleUserIdentity
 
 	// FieldGroupDuration is wall clock across one traversal of a group,
-	// including any pause inside it.
+	// including any pause inside it. It is the OpenNFR metric
+	// loadtest.group.duration.
 	FieldGroupDuration
 	// FieldGroupCumulatedDuration is the sum of the durations of the operations
 	// a group traversal enclosed. It is the OpenNFR metric
-	// loadtest.group.duration.
+	// loadtest.group.cumulated_duration.
 	FieldGroupCumulatedDuration
 	// FieldGroupOutcome is a group traversal's own success or failure, which is
 	// not the conjunction of what it enclosed.
