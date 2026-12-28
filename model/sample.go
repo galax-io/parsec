@@ -98,16 +98,12 @@ type GroupSample struct {
 	// zero Time when the source could not resolve it.
 	Start time.Time
 	// Duration is wall clock across the traversal, including any pause inside
-	// it.
-	//
-	// CumulatedDuration is a different quantity: the sum of the durations of
-	// the operations the traversal enclosed, and the OpenNFR metric
-	// loadtest.group.duration. Neither is derived from the other, and a run
-	// that pauses inside a group is not charged for the pause in the second.
+	// it, and the OpenNFR metric loadtest.group.duration.
 	Duration Opt[time.Duration]
 	// CumulatedDuration is the sum of the durations of the operations the
-	// traversal enclosed, and the OpenNFR metric loadtest.group.duration. It is
-	// not derived from Duration and does not include a pause.
+	// traversal enclosed, and the OpenNFR metric
+	// loadtest.group.cumulated_duration. It is not derived from Duration and
+	// does not include a pause.
 	CumulatedDuration Opt[time.Duration]
 	// Outcome is the group's own, not the conjunction of what it enclosed: a
 	// group can fail while every operation inside it succeeded.
