@@ -18,6 +18,10 @@ model/ -> canonical result types and the primitives a consumer computes from; ga
 
 model/ is the source of truth for every consumer; each tool package converts that tool's artefacts into model types and declares through Capabilities what the source cannot provide. This module computes no statistic — no count, mean, percentile, range or series: it owns the definitions a consumer computes from (what a failure is, what a request position is, where a run begins and ends) and galaxio-cli owns the arithmetic. The Gatling log format is external, undocumented and has already changed once, so every read is version-gated.
 
+## Go skills
+
+Before writing, reviewing, debugging or refactoring Go here, load `golang-how-to` of [`cc-skills-golang`](https://github.com/samber/cc-skills-golang), then the skills it names for the task. This file and the constitution win over a skill. A session without these skills says so in its answer.
+
 ## Test Model
 
 The test strategy is the constitution's Principle III; this is what each layer covers.
